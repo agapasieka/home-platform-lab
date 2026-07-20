@@ -4,23 +4,11 @@ Building home platform lab
 Phase 1 – Kubernetes Foundation
 
 
-Docker
+Docker -> Kind -> 3 Kubernetes clusters
 
-   │
-   
-   ▼
-
-kind
-
-   │
-   
-   ▼
-
-3 Kubernetes clusters
-
-- management
-- development
-- staging
+   - management
+   - development
+   - staging
 
 Commands:
 
