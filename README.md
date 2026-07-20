@@ -12,12 +12,14 @@ Docker -> Kind -> 3 Kubernetes clusters
 
 Commands:
 
-``
+```
 kind create cluster --name management
-``
-``
+```
+
+```
 kind create cluster --name development
-``
-``
+```
+
+```
 kind create cluster --name staging
-``
+```
