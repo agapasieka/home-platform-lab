@@ -1,7 +1,7 @@
 # Home Platform Lab
 Building home platform lab
 
-Phase 1 – Kubernetes Foundation
+##Phase 1 – Kubernetes Foundation
 
 
 Docker -> Kind -> 3 Kubernetes clusters
