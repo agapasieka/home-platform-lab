@@ -7,11 +7,13 @@ Phase 1 – Kubernetes Foundation
 Docker
 
    │
+   
    ▼
 
 kind
 
    │
+   
    ▼
 
 3 Kubernetes clusters
