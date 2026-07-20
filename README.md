@@ -1,4 +1,4 @@
-# home-platform-lab
+# Home Platform Lab
 Building home platform lab
 
 Phase 1 – Kubernetes Foundation
@@ -16,6 +16,7 @@ kind
 - staging
 
 Commands:
+
 ``
 kind create cluster --name management
 ``
