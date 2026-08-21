@@ -7,57 +7,74 @@ Build 3 local cluster
 
 Docker -> Kind -> 3 Kubernetes clusters
 
-   - management
-   - development
+   - mgmt
+   - dev
    - staging
 
 Commands:
+```
+touch multi-node.yaml
+```
+```
+vi multi-node.yaml
+```
+```
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+  - role: worker
+```
+```
+kind create cluster --name mgmt --config multi-node.yaml
+```
 
 ```
-kind create cluster --name management
+kind create cluster --name dev --config multi-node.yaml
 ```
 
 ```
-kind create cluster --name development
-```
-
-```
-kind create cluster --name staging
+kind create cluster --name staging --config multi-node.yaml
 ```
 
 Verify: 
 
 ```
-kubectl config get-contexts
+kubectl config get-clusters
 ```
-
-You should see three contexts.
 
 
 ## Phase 2 – Install ArgoCD
 
-Only install ArgoCD into the management cluster.
+Only install ArgoCD into the mgmt cluster.
 
 ```
-management
+mgmt
 │
 ├── ArgoCD
 │
-└── GitHub Repo
+└── infra-argocd (GitHub Repo)
 ```
 
 This mimics many real-world setups where one management cluster controls application deployments.
 
+ArgoCD is installed from a separate repo, [infra-argocd](https://github.com/agapasieka/infra-argocd),
+targeting the `kind-mgmt` context (see that repo's README for install steps).
+
 ## Phase 3 – GitOps
 
-Create a Git repository like:
+GitOps manifests live in [infra-argocd](https://github.com/agapasieka/infra-argocd), not this repo,
+so ArgoCD has a single source of truth to watch and this repo stays focused on lab docs and
+cluster bootstrap:
 
 ```
-platform-lab
+infra-argocd
+
+argocd/          # bootstraps ArgoCD itself (app-of-apps root)
 
 clusters/
-    management/
-    development/
+    mgmt/
+    dev/
     staging/
 
 apps/
@@ -158,31 +175,22 @@ Explore:
 
 # Directory Structure
 
+Split across two repos: this repo (bootstrap, docs) and
+[infra-argocd](https://github.com/agapasieka/infra-argocd) (everything ArgoCD watches).
+
 ```
-platform-lab/
+home-platform-lab/          infra-argocd/
 
-clusters/
-    management/
-    development/
-    staging/
-
-bootstrap/
-
-argocd/
-
-crossplane/
-
-helm/
-
-applications/
-
-monitoring/
-
-networking/
-
-docs/
-
-terraform/
+bootstrap/                  argocd/
+docs/                       crossplane/
+terraform/                  helm/
+                             applications/
+                             clusters/
+                                 management/
+                                 development/
+                                 staging/
+                             monitoring/
+                             networking/
 ```
 
 The docs/ folder is important. Add:
