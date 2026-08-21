@@ -65,7 +65,8 @@ targeting the `kind-mgmt` context (see that repo's README for install steps).
 
 GitOps manifests live in [infra-argocd](https://github.com/agapasieka/infra-argocd), not this repo,
 so ArgoCD has a single source of truth to watch and this repo stays focused on lab docs and
-cluster bootstrap:
+cluster bootstrap. Chart sources those manifests reference live in a third repo,
+[infra-helm-charts](https://github.com/agapasieka/infra-helm-charts):
 
 ```
 infra-argocd
@@ -175,22 +176,23 @@ Explore:
 
 # Directory Structure
 
-Split across two repos: this repo (bootstrap, docs) and
-[infra-argocd](https://github.com/agapasieka/infra-argocd) (everything ArgoCD watches).
+Split across three repos: this repo (bootstrap, docs), [infra-argocd](https://github.com/agapasieka/infra-argocd)
+(everything ArgoCD watches — Applications, Projects, per-cluster overlays), and
+[infra-helm-charts](https://github.com/agapasieka/infra-helm-charts) (the chart sources those
+Applications point to as `source.repoURL`).
 
 ```
-home-platform-lab/          infra-argocd/
+home-platform-lab/    infra-argocd/            infra-helm-charts/
 
-bootstrap/                  argocd/
-docs/                       crossplane/
-terraform/                  helm/
-                             applications/
-                             clusters/
-                                 management/
-                                 development/
-                                 staging/
-                             monitoring/
-                             networking/
+bootstrap/             argocd/                  <chart-name>/
+docs/                   crossplane/                  Chart.yaml
+terraform/              applications/                values.yaml
+                        clusters/                     templates/
+                            mgmt/
+                            dev/
+                            staging/
+                        monitoring/
+                        networking/
 ```
 
 The docs/ folder is important. Add:
