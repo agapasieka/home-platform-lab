@@ -212,13 +212,17 @@ home-platform-lab/    infra-argocd/            infra-helm-charts/
 bootstrap/             argocd/                  <chart-name>/
 docs/                   crossplane/                  Chart.yaml
 terraform/              applications/                values.yaml
-                        clusters/                     templates/
-                            mgmt/
-                            dev/
+clusters/               clusters/                     templates/
+    dev/                    mgmt/
+        values.yaml         dev/
                             staging/
                         monitoring/
                         networking/
 ```
+
+Note: `clusters/` shows up in both this repo and infra-argocd, for different reasons — here it
+holds per-environment Helm values overrides (referenced by ArgoCD's multi-source Applications);
+in infra-argocd it holds per-cluster GitOps config. Same-looking path, different job.
 
 The docs/ folder is important. Add:
 

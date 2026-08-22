@@ -1,0 +1,10 @@
+# Per-environment values override for the dev cluster, referenced by the podinfo
+# Application in infra-argocd (multi-source: chart from infra-helm-charts, values from here).
+nameOverride: podinfo
+
+image:
+  repository: ghcr.io/stefanprodan/podinfo
+  tag: "6.14.1"
+
+service:
+  targetPort: 9898
