@@ -61,6 +61,10 @@ This mimics many real-world setups where one management cluster controls applica
 ArgoCD is installed from a separate repo, [infra-argocd](https://github.com/agapasieka/infra-argocd),
 targeting the `kind-mgmt` context (see that repo's README for install steps).
 
+ArgoCD only manages the cluster it runs in by default, so `dev` and `staging` each need to be
+registered as target clusters before anything can be deployed into them — see infra-argocd's
+README for the registration steps (bootstrap credentials, applied locally, never committed to git).
+
 ## Phase 3 – GitOps
 
 GitOps manifests live in [infra-argocd](https://github.com/agapasieka/infra-argocd), not this repo,
@@ -193,7 +197,7 @@ Explore:
 
  - Istio
  - Consul
-
+- gateway API
 
 # Directory Structure
 
