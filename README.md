@@ -61,6 +61,10 @@ This mimics many real-world setups where one management cluster controls applica
 ArgoCD is installed from a separate repo, [infra-argocd](https://github.com/agapasieka/infra-argocd),
 targeting the `kind-mgmt` context (see that repo's README for install steps).
 
+ArgoCD only manages the cluster it runs in by default, so `dev` and `staging` each need to be
+registered as target clusters before anything can be deployed into them — see infra-argocd's
+README for the registration steps (bootstrap credentials, applied locally, never committed to git).
+
 ## Phase 3 – GitOps
 
 GitOps manifests live in [infra-argocd](https://github.com/agapasieka/infra-argocd), not this repo,
@@ -193,7 +197,7 @@ Explore:
 
  - Istio
  - Consul
-
+- gateway API
 
 # Directory Structure
 
@@ -208,13 +212,17 @@ home-platform-lab/    infra-argocd/            infra-helm-charts/
 bootstrap/             argocd/                  <chart-name>/
 docs/                   crossplane/                  Chart.yaml
 terraform/              applications/                values.yaml
-                        clusters/                     templates/
-                            mgmt/
-                            dev/
+clusters/               clusters/                     templates/
+    dev/                    mgmt/
+        values.yaml         dev/
                             staging/
                         monitoring/
                         networking/
 ```
+
+Note: `clusters/` shows up in both this repo and infra-argocd, for different reasons — here it
+holds per-environment Helm values overrides (referenced by ArgoCD's multi-source Applications);
+in infra-argocd it holds per-cluster GitOps config. Same-looking path, different job.
 
 The docs/ folder is important. Add:
 
