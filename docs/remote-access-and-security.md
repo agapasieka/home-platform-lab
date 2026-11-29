@@ -27,15 +27,35 @@ behind CGNAT, and nothing on the box is visible from the internet.
 
 ### kubectl from outside
 
-kind binds each cluster's API server to `127.0.0.1` by default (`networking.apiServerAddress`) —
-**keep it that way.** To use `kubectl` from a laptop, either SSH to the box over Tailscale and run
-it there, or tunnel the API port:
+The lab may run on **kind** or **k3d** (not decided yet). They differ on where the API server
+listens by default:
+
+| | Default API server address | What to do |
+|---|---|---|
+| **kind** | `127.0.0.1` (`networking.apiServerAddress`) — safe | Keep the default |
+| **k3d** | **`0.0.0.0`** (every interface) on a random port | Set it explicitly to `127.0.0.1` |
+
+```bash
+# k3d: pin the API server to localhost
+k3d cluster create dev --api-port 127.0.0.1:6550
+```
+
+```yaml
+# or in a k3d config file (k3d.io/v1alpha5 Simple)
+kubeAPI:
+  hostIP: "127.0.0.1"
+  hostPort: "6550"
+```
+
+To use `kubectl` from a laptop, either SSH to the box over Tailscale and run it there, or tunnel
+the API port:
 
 ```
-ssh -L 6443:127.0.0.1:<kind-api-port> lab
+ssh -L 6550:127.0.0.1:6550 lab
 ```
 
-Only if needed: set `apiServerAddress` to the box's Tailscale IP (`100.x.y.z`), never `0.0.0.0`.
+Only if needed: bind the API server to the box's Tailscale IP (`100.x.y.z`) — `apiServerAddress`
+in kind, `--api-port 100.x.y.z:6550` in k3d — never `0.0.0.0`.
 
 ## 2. Public access (rare) — Cloudflare Tunnel + Cloudflare Access
 
@@ -62,10 +82,12 @@ Push to the repo and the lab picks it up.
   lab on it so a compromised lab can't reach home devices.
 - **SSH:** keys only — `PasswordAuthentication no`, `PermitRootLogin no`.
 - **Firewall:** `ufw default deny incoming`; allow only on `tailscale0`.
-- **⚠ Docker bypasses ufw.** Published container ports are written straight into iptables, so
-  `ufw` rules don't apply to them. kind's `extraPortMappings` (used for the Phase 8 ingress)
-  default to `listenAddress: "0.0.0.0"` — every interface. Bind to `127.0.0.1` or the Tailscale
-  IP instead:
+- **⚠ Docker bypasses ufw.** Both kind and k3d run nodes as Docker containers, and published
+  container ports are written straight into iptables, so `ufw` rules don't apply to them. The
+  ingress ports for Phase 8 listen on **every interface** (`0.0.0.0`) unless you say otherwise.
+  Bind them to `127.0.0.1` or the Tailscale IP instead:
+
+  **kind** — `extraPortMappings` default to `listenAddress: "0.0.0.0"`:
 
   ```yaml
   nodes:
@@ -78,6 +100,18 @@ Push to the repo and the lab picks it up.
           hostPort: 443
           listenAddress: "100.x.y.z"
   ```
+
+  **k3d** — `-p "80:80@loadbalancer"` binds to `0.0.0.0`; put the host IP in front:
+
+  ```bash
+  k3d cluster create dev \
+    --api-port 127.0.0.1:6550 \
+    -p "100.x.y.z:80:80@loadbalancer" \
+    -p "100.x.y.z:443:443@loadbalancer"
+  ```
+
+  Check what's actually listening with `sudo ss -tlnp` — anything on `0.0.0.0` or `*` is
+  reachable from your LAN (and the internet, if a port is ever forwarded).
 
 - **Updates:** `unattended-upgrades` for security patches.
 - **Kubernetes:** never expose the API server, Argo CD, Grafana or Vault publicly. Change the

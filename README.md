@@ -5,8 +5,9 @@ Building a local multi-cluster platform using kind. A management cluster runs Ar
 
 The lab box is never exposed to the internet: private access over **Tailscale**, the rare public
 service via **Cloudflare Tunnel + Access** (login required), router closed, box hardened. All free.
-See [docs/remote-access-and-security.md](docs/remote-access-and-security.md) — includes the kind
-`listenAddress` / Docker-bypasses-ufw gotcha and why there's no WAF on the box.
+See [docs/remote-access-and-security.md](docs/remote-access-and-security.md) — covers both kind
+and k3d (k3d's API server listens on `0.0.0.0` by default; Docker port mappings bypass ufw) and
+why there's no WAF on the box.
 
 ## Phase 1 – Kubernetes Foundation
 
