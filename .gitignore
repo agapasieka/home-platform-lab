@@ -1,0 +1,6 @@
+# Local kind/k3d configs and kubeconfigs (may hold cluster credentials)
+*.kubeconfig
+kubeconfig*
+
+# Personal Claude Code settings
+.claude/settings.local.json

@@ -1,0 +1,33 @@
+# home-platform-lab
+
+Docs and per-environment values for a local multi-cluster lab built with kind: `mgmt` runs
+Argo CD (and later Crossplane) and deploys to `dev` and `staging`. It's part of a set of
+three repos:
+- **this repo**: lab docs, cluster bootstrap notes, `clusters/<env>/values.yaml`
+- [infra-argocd](https://github.com/agapasieka/infra-argocd): Argo CD Applications (the GitOps source of truth)
+- [infra-helm-charts](https://github.com/agapasieka/infra-helm-charts): charts we write ourselves (`microservice`)
+
+## Merging to master = deploying
+- `clusters/dev/values.yaml` is the `$values` source for `infra-argocd/apps/podinfo`
+  (`targetRevision: HEAD`, automatic sync). **A merged values change goes straight to `kind-dev`.**
+  Every change goes through a branch + PR. Never push to master.
+- Values keys must match `infra-helm-charts/microservice/values.yaml`. A hook renders the
+  chart with the edited values when that repo is checked out next to this one. That catches
+  YAML and template errors, **not** wrong types or unknown keys (the chart has no
+  `values.schema.json` yet), so check key names against the chart by hand.
+- Don't put GitOps manifests here. Applications belong in infra-argocd.
+
+## Rules
+- Make cluster changes through Git, not `kubectl apply` or `helm install` (a hook asks first).
+  `kind delete cluster` also asks, because it wipes a lab cluster and its Argo CD registration.
+- Never commit cluster credentials, kubeconfigs, Tailscale/Cloudflare tokens or real
+  hostnames/IPs of the lab box. Docs use placeholders (see `docs/remote-access-and-security.md`).
+- Security stance (docs/remote-access-and-security.md): nothing is exposed to the
+  internet. Use Tailscale for private access and Cloudflare Tunnel + Access for the rare public
+  service. API servers bind to `127.0.0.1`. Don't suggest anything that breaks this
+  (port-forwarding on the router, `0.0.0.0` binds, NodePort exposure).
+- Free tools only (budget lab).
+- Keep the README phases in step with what is actually built.
+
+## Checking changes
+- A hook YAML-checks every edited `.yaml` file and runs `helm template` for `clusters/*/values.yaml`.
