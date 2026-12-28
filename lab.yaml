@@ -9,7 +9,7 @@ clusters:
 base_components:
   argocd: mgmt
   observability: mgmt
-  falco: all
+  falco: mgmt
   gateway-api: all
   istio: all
   cert-manager: all
