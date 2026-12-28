@@ -12,3 +12,24 @@ clusters() {
     in_list && /^[^[:space:]#]/ { in_list = 0 }
   ' "$ROOT/lab.yaml"
 }
+
+# Print the clusters a scope selects, one per line.
+#   (empty)        dev + staging, i.e. everything except mgmt
+#   all            every cluster, mgmt first
+#   cluster=<n>/<n>  just that one (must be in lab.yaml, else exit 1)
+targets() {
+  local scope="${1:-}"
+  scope="${scope#cluster=}"
+  case "$scope" in
+    "")  clusters | awk '$0 != "mgmt"' ;;
+    all) clusters | awk '$0 == "mgmt"'; clusters | awk '$0 != "mgmt"' ;;
+    *)
+      if clusters | grep -qx "$scope"; then
+        echo "$scope"
+      else
+        echo "unknown cluster '$scope' (lab.yaml has: $(clusters | tr '\n' ' '))" >&2
+        return 1
+      fi
+      ;;
+  esac
+}

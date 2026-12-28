@@ -10,6 +10,9 @@ Prerequisites: Docker, [k3d](https://k3d.io), kubectl.
 ```
 make        # list targets
 make create # create the shared "platform-lab" Docker network and the clusters in lab.yaml
+make stop   # stop dev + staging (mgmt/Argo stay up); `make stop all` includes mgmt, `make stop cluster=<name>` just one
+make start  # start them again; same scope rule (`make start all` brings mgmt up first)
+make down   # delete the lab's clusters and the network (other k3d clusters are left alone)
 ```
 
 `make create` is idempotent. It creates three clusters (`mgmt`, `dev`, `staging`; one server + one agent each, Traefik disabled),
