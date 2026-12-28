@@ -2,6 +2,8 @@ apiVersion: k3d.io/v1alpha5
 kind: Simple
 metadata:
   name: dev
+# Pin the Kubernetes version; bump deliberately (and in all three files).
+image: rancher/k3s:v1.36.8-k3s1
 servers: 1
 agents: 1
 network: platform-lab

@@ -15,6 +15,7 @@ make create # create the shared "platform-lab" Docker network and the clusters i
 `make create` is idempotent. It creates three clusters (`mgmt`, `dev`, `staging`; one server + one agent each, Traefik disabled),
 all on the `platform-lab` network, with kube contexts `k3d-mgmt`, `k3d-dev`, `k3d-staging`.
 Cluster definitions live in `k3d/<name>.yaml`; the cluster list is in `lab.yaml`.
+The clusters run k3s v1.36.8, pinned in `k3d/*.yaml`.
 Each API server and the Argo CD UI port (`mgmt`, 127.0.0.1:8080) bind to 127.0.0.1 only.
 
 ## Remote access & security
