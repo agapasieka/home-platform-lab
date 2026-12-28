@@ -1,0 +1,20 @@
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: mgmt
+servers: 1
+agents: 1
+network: platform-lab
+kubeAPI:
+  hostIP: "127.0.0.1"
+ports:
+  # Argo CD UI, localhost only
+  - port: "127.0.0.1:8080:443"
+    nodeFilters:
+      - loadbalancer
+options:
+  k3s:
+    extraArgs:
+      - arg: "--disable=traefik"
+        nodeFilters:
+          - "server:*"

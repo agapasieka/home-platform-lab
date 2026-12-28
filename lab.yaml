@@ -1,0 +1,16 @@
+# Lab definition. scripts/lib.sh reads the cluster names from the list below,
+# so keep one "  - <name>" entry per line.
+clusters:
+  - mgmt
+  - dev
+  - staging
+
+# Which clusters get each base component ("all" = every cluster).
+base_components:
+  argocd: mgmt
+  observability: mgmt
+  falco: all
+  gateway-api: all
+  istio: all
+  cert-manager: all
+  reloader: all

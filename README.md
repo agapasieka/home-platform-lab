@@ -1,6 +1,22 @@
 # Home Platform Lab
 Building a local multi-cluster platform using kind. A management cluster runs Argo CD and Crossplane, deploying applications into separate development and staging clusters. Everything is managed through GitOps with Kustomize, monitored with Prometheus and Grafana, and validated through GitHub Actions."
 
+## Lab lifecycle (k3d)
+
+The lab is moving from kind to k3d (k3s in Docker); the kind steps in the phases below are being replaced.
+
+Prerequisites: Docker, [k3d](https://k3d.io), kubectl.
+
+```
+make        # list targets
+make create # create the shared "platform-lab" Docker network and the clusters in lab.yaml
+```
+
+`make create` is idempotent. It creates three clusters (`mgmt`, `dev`, `staging`; one server + one agent each, Traefik disabled),
+all on the `platform-lab` network, with kube contexts `k3d-mgmt`, `k3d-dev`, `k3d-staging`.
+Cluster definitions live in `k3d/<name>.yaml`; the cluster list is in `lab.yaml`.
+Each API server and the Argo CD UI port (`mgmt`, 127.0.0.1:8080) bind to 127.0.0.1 only.
+
 ## Remote access & security
 
 The lab box is never exposed to the internet: private access over **Tailscale**, the rare public
