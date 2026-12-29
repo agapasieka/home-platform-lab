@@ -18,7 +18,7 @@ MGMT="k3d-mgmt"
 # The API server may still be coming up right after a start.
 ready=""
 for _ in $(seq 1 30); do
-  if kubectl --context "$TARGET" --request-timeout=5s get --raw /readyz >/dev/null 2>&1; then ready=1; break; fi
+  if kubectl --context "$TARGET" --request-timeout=2s get --raw /readyz >/dev/null 2>&1; then ready=1; break; fi
   sleep 2
 done
 if [ -z "$ready" ]; then

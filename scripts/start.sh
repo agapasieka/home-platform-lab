@@ -19,10 +19,10 @@ done
 for name in $list; do
   [ "$name" = mgmt ] && continue
   k3d cluster list "$name" >/dev/null 2>&1 || continue
-  if kubectl --context k3d-mgmt --request-timeout=5s get namespace argocd >/dev/null 2>&1; then
+  if kubectl --context k3d-mgmt --request-timeout=5s -n argocd get secret "k3d-$name-cluster" >/dev/null 2>&1; then
     "$(dirname "${BASH_SOURCE[0]}")/reconcile.sh" "$name" \
       || echo "warning: could not reconcile the Argo CD registration of $name (run make register)" >&2
   else
-    echo "skipping Argo CD registration of $name (mgmt not running or Argo CD not installed)"
+    echo "skipping Argo CD registration of $name (mgmt not running or $name not registered yet: make register)"
   fi
 done

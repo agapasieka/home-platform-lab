@@ -42,8 +42,9 @@ kubectl --context "$CTX" -n argocd wait --for=condition=available deploy/argocd-
 
 if [ -n "${GITHUB_PAT:-}" ]; then
   echo "applying repo-creds"
-  # stringData via stdin, so the token never appears in a process argument list
-  kubectl --context "$CTX" apply -f - <<YAML
+  # stringData via stdin, so the token never appears in a process argument list.
+  # Server-side apply: no last-applied-configuration annotation, so the PAT isn't stored a second time.
+  kubectl --context "$CTX" apply --server-side --force-conflicts -f - <<YAML
 apiVersion: v1
 kind: Secret
 metadata:
