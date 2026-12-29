@@ -3,6 +3,7 @@
 # Usage: ca.sh [load|trust]   (default: load)
 #   load   generate the CA if missing (existing files are reused), then apply the Secret on each running cluster
 #   trust  only PRINT the commands that trust the CA on this machine; never runs them
+# The CA is name-constrained (only localhost/*.localhost, no IPs) and pathlen:0 (no sub-CAs).
 # The CA lives outside every repo: $LAB_CA_DIR (default ~/.home-lab/ca), dir 0700, files 0600.
 # The private key is never printed and never put in a command line.
 set -euo pipefail
@@ -26,10 +27,14 @@ if [ "$mode" = trust ]; then
   echo "Nothing was changed. To make this machine's browsers trust the lab CA, run ONE of these yourself:"
   echo
   echo "macOS (login keychain, no sudo):"
-  echo "  security add-trusted-cert -r trustRoot -k \"\$HOME/Library/Keychains/login.keychain-db\" \"$CA_CRT\""
+  echo "  security add-trusted-cert -r trustRoot -p ssl -k \"\$HOME/Library/Keychains/login.keychain-db\" \"$CA_CRT\""
   echo
   echo "Linux (Debian/Ubuntu system store):"
   echo "  sudo cp \"$CA_CRT\" /usr/local/share/ca-certificates/home-lab-ca.crt && sudo update-ca-certificates"
+  echo
+  echo
+  echo "Firefox (and Chrome on Linux) use their own NSS store and ignore the system one:"
+  echo "  certutil -d sql:\$HOME/.pki/nssdb -A -t C,, -n home-lab -i \"$CA_CRT\"   (Firefox: import via Settings > Certificates)"
   echo
   echo "To undo on macOS: security delete-certificate -c 'home-lab local CA' \"\$HOME/Library/Keychains/login.keychain-db\""
   exit 0
@@ -43,7 +48,7 @@ elif [ -f "$CA_KEY" ] || [ -f "$CA_CRT" ]; then
   echo "$CA_DIR has only one of ca.key / ca.crt: refusing to guess. Fix or remove both, then run make ca again" >&2
   exit 1
 else
-  echo "generating the lab CA in $CA_DIR (ECDSA P-256, 10 years, CN=home-lab local CA)"
+  echo "generating the lab CA in $CA_DIR (ECDSA P-256, 10 years, CN=home-lab local CA, name-constrained to localhost)"
   umask 077
   mkdir -p "$CA_DIR"
   chmod 700 "$CA_DIR"
@@ -53,8 +58,9 @@ else
   openssl ecparam -name prime256v1 -genkey -noout -out "$tmp_key"
   openssl req -x509 -new -key "$tmp_key" -sha256 -days 3650 -out "$tmp_crt" \
     -subj "/CN=home-lab local CA" \
-    -addext "basicConstraints=critical,CA:TRUE" \
+    -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
     -addext "keyUsage=critical,keyCertSign,cRLSign" \
+    -addext "nameConstraints=critical,permitted;DNS:localhost,excluded;IP:0.0.0.0/0.0.0.0,excluded;IP:0:0:0:0:0:0:0:0/0:0:0:0:0:0:0:0" \
     -addext "subjectKeyIdentifier=hash"
   chmod 600 "$tmp_key" "$tmp_crt"
   mv "$tmp_key" "$CA_KEY"
@@ -64,6 +70,9 @@ else
 fi
 chmod 700 "$CA_DIR"
 chmod 600 "$CA_KEY" "$CA_CRT"
+if ! openssl x509 -in "$CA_CRT" -noout -ext nameConstraints 2>/dev/null | grep -q 'localhost'; then
+  echo "WARNING: $CA_CRT has no name constraints (made by an older make ca). Delete $CA_DIR and run make ca again, then re-trust it." >&2
+fi
 
 # Secret manifest goes to kubectl on stdin only (never argv, never echoed). Server-side apply: no last-applied annotation.
 b64() { base64 < "$1" | tr -d '\n'; }

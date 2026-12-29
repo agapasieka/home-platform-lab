@@ -45,6 +45,7 @@ cert-manager runs on both clusters (deployed by `infra-argocd/roots/platform-roo
 trusts one certificate for the whole lab. `make ca` generates it once with `openssl` (ECDSA P-256, `CN=home-lab local CA`, 10 years)
 into `~/.home-lab/ca/` (outside every repo; dir `0700`, files `0600`; set `LAB_CA_DIR` to move it) and loads it as Secret
 `cert-manager/lab-ca` (type `kubernetes.io/tls`) on every running cluster. Git only holds `ClusterIssuer lab-ca`, which points at that Secret.
+- The CA is **name-constrained**: it can only sign `localhost` and `*.localhost` names (no IP addresses) and can't create sub-CAs (`pathlen:0`). A CA you trust in your browser is otherwise able to vouch for any site; this way a leaked key can't be used against real sites. `make trust-ca` trusts it for TLS only (`-p ssl`).
 - Idempotent: existing CA files are reused and the Secret is re-applied server-side; the private key is never printed.
   Clusters that aren't running are skipped with one line (run `make ca` again after `make start`). `make up profile=full` runs it before `make roots`.
 - `make trust-ca` only **prints** the command to trust the CA (macOS login keychain; Linux equivalent). Run it yourself if you want browsers to trust lab certificates.
