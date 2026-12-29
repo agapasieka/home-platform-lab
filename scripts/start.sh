@@ -2,6 +2,7 @@
 # Start clusters (idempotent). Usage: start.sh [all|cluster=<name>]; no arg = dev + staging.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+require_docker
 
 list="$(targets "${1:-}")"
 

@@ -33,3 +33,11 @@ targets() {
       ;;
   esac
 }
+
+# Exit 1 with a clear message when Docker is down. Call it from scripts, not from this file.
+require_docker() {
+  if ! docker info >/dev/null 2>&1; then
+    echo "Docker is not running. Start Docker Desktop (open -a Docker) and try again." >&2
+    exit 1
+  fi
+}

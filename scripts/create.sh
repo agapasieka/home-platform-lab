@@ -2,6 +2,7 @@
 # Create the shared Docker network and every cluster in lab.yaml (idempotent).
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+require_docker
 
 if docker network inspect "$NETWORK" >/dev/null 2>&1; then
   echo "network $NETWORK exists"

@@ -2,6 +2,7 @@
 # Delete the lab's clusters and the shared network (idempotent). Never touches other k3d clusters.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+require_docker
 
 for name in $(clusters); do
   if k3d cluster list "$name" >/dev/null 2>&1; then
