@@ -27,6 +27,12 @@ else
   git clone "$INFRA_ARGOCD_REPO" "$INFRA_ARGOCD_DIR"
 fi
 
+if [ ! -f "$INFRA_ARGOCD_DIR/bootstrap/install/kustomization.yaml" ]; then
+  branch="$(git -C "$INFRA_ARGOCD_DIR" branch --show-current 2>/dev/null || true)"
+  echo "infra-argocd checkout has no bootstrap/install (on branch '$branch'): switch it to master" >&2
+  exit 1
+fi
+
 echo "installing Argo CD"
 kubectl --context "$CTX" create namespace argocd --dry-run=client -o yaml | kubectl --context "$CTX" apply -f -
 kubectl --context "$CTX" apply --server-side --force-conflicts -k "$INFRA_ARGOCD_DIR/bootstrap/install"
