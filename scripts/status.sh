@@ -18,12 +18,14 @@ for name in $(clusters); do
   elif [ "$up" -eq "$total" ]; then state=running
   elif [ "$up" -eq 0 ]; then state=stopped
   else state="partly running"; fi
-  echo "  $name: $state ($total nodes)"
+  if [ "$total" -eq 1 ]; then nodes="1 node"; else nodes="$total nodes"; fi
+  echo "  $name: $state ($nodes)"
 done
 
 CTX="k3d-mgmt"
-argo=no; roots_present=""
+argo=no; mgmt_up=no; roots_present=""
 if kubectl --context "$CTX" --request-timeout=5s get --raw /readyz >/dev/null 2>&1; then
+  mgmt_up=yes
   img="$(kubectl --context "$CTX" --request-timeout=10s -n argocd get deploy argocd-server \
     -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true)"
   if [ -n "$img" ]; then
@@ -45,10 +47,11 @@ else
   echo "argo cd: unknown (mgmt is not running)"
 fi
 
-if [ "$argo" = yes ] && [ -n "$roots_present" ]; then profile=full
+if [ "$mgmt_up" = no ]; then profile=unknown
+elif [ "$argo" = yes ] && [ -n "$roots_present" ]; then profile=full
 elif [ "$argo" = yes ]; then profile=gitops
 else profile=clusters; fi
-echo "profile: $profile (as far as can be seen)"
+if [ "$profile" = unknown ]; then echo "profile: unknown (mgmt is not running)"; else echo "profile: $profile (inferred)"; fi
 
 mem="$(docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' 2>/dev/null | awk '
   $1 ~ /^k3d-/ {

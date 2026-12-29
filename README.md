@@ -33,8 +33,9 @@ The roots live in `infra-argocd/roots/`, not `argocd/`, because the self-managin
 `make roots-off` takes you back from `full` to `gitops`: deleting a root cascades, so Argo CD prunes what it deployed.
 `make status` shows which profile you are on. Unknown profile names stop with `unknown profile 'X' (choose: clusters, gitops, full)`.
 
-**Migrating a lab built before roots moved:** merge the `infra-argocd` change first, then run `make roots`
-(the self-app prunes the old `apps-root`; `apps/` was empty, so nothing is lost).
+**Migrating a lab built before roots moved:** merge the `infra-argocd` change first, wait until
+`kubectl --context k3d-mgmt -n argocd get application apps-root` says NotFound (the self-app prunes the old one; `apps/` was empty, so nothing is lost),
+then run `make roots`. `make roots` also waits up to 120 s for that prune and stops with a hint if it hasn't happened.
 
 `make create` is idempotent. It creates two clusters, all on the `platform-lab` network (Traefik disabled), with kube contexts `k3d-mgmt` and `k3d-workloads`:
 
