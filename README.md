@@ -71,6 +71,7 @@ Each API server and every published host port bind to 127.0.0.1 only: Argo CD UI
 `git pull --ff-only` when it is on `master`), installs the pinned Argo CD from `infra-argocd/bootstrap/install`,
 waits for `argocd-server`, then applies `infra-argocd/argocd` so Argo CD manages itself.
 - UI: https://localhost:8443 (direct to argocd-server, in every profile; self-signed certificate warning is expected), user `admin`.
+- In profile `full` Argo CD is also behind the lab gateway: UI https://argocd.localhost:8080 (the gateway terminates TLS with a `lab-ca` certificate and re-encrypts to argocd-server, `BackendTLSPolicy`), CLI `argocd login grpc.argocd.localhost:8080` (its own host, a `GRPCRoute`; no `--grpc-web`). `make ca` writes the public CA certificate as ConfigMap `lab-ca` in `argocd` (mgmt) and `gateway` (both clusters) for that re-encryption; the key stays in the Secret.
 - Initial password (macOS, copies to clipboard): `kubectl --context k3d-mgmt -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d | pbcopy`
   (Linux: replace `| pbcopy` with `; echo` to print it, or pipe to `xclip -selection clipboard` / `wl-copy`)
 - Private repos: copy `.env.example` to `.env` and set `GITHUB_PAT` (fine-grained, read-only Contents). Without it,
