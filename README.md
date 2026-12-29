@@ -10,11 +10,31 @@ make        # list targets
 make create # create the shared "platform-lab" Docker network and the clusters in lab.yaml
 make argocd # install Argo CD on mgmt (pinned version), set up repo access, bootstrap GitOps
 make register # register workloads with Argo CD as a deploy target (needs make argocd first)
-make up     # everything above in one go: create, argocd, register (idempotent; `make down` then `make up` rebuilds from scratch)
+make up     # bring the lab up for a profile: `make up profile=clusters|gitops|full` (default gitops; idempotent; `make down` then `make up` rebuilds from scratch)
+make roots  # apply the root Applications from ../infra-argocd/roots/ (needs make argocd first)
+make roots-off # delete the root Applications; Argo CD prunes what they deployed (idempotent)
+make status # read-only summary: clusters, Argo CD, registered clusters, roots, memory
 make stop   # stop workloads (mgmt/Argo stay up); `make stop all` includes mgmt, `make stop cluster=<name>` just one
 make start  # start them again; same scope rule (`make start all` brings mgmt up first)
 make down   # delete the lab's clusters and the network (other k3d clusters are left alone)
 ```
+
+## Profiles
+
+Choose how much lab you get with `make up profile=<name>`. Re-run with a bigger profile to add to a running lab.
+
+| Profile | What it includes | RAM |
+|---|---|---|
+| `clusters` | `mgmt` + `workloads` k3d clusters, no Argo CD | ~0.9 GiB (estimate, to be measured) |
+| `gitops` (default) | `clusters` + Argo CD + `workloads` registered; Argo CD manages only itself | 2.2 GiB (measured 2026-12-29) |
+| `full` | `gitops` + the root Applications in `infra-argocd/roots/` (`make roots`), which deploy everything in Git | measured as the series grows |
+
+The roots live in `infra-argocd/roots/`, not `argocd/`, because the self-managing app would otherwise re-create them.
+`make roots-off` takes you back from `full` to `gitops`: deleting a root cascades, so Argo CD prunes what it deployed.
+`make status` shows which profile you are on. Unknown profile names stop with `unknown profile 'X' (choose: clusters, gitops, full)`.
+
+**Migrating a lab built before roots moved:** merge the `infra-argocd` change first, then run `make roots`
+(the self-app prunes the old `apps-root`; `apps/` was empty, so nothing is lost).
 
 `make create` is idempotent. It creates two clusters, all on the `platform-lab` network (Traefik disabled), with kube contexts `k3d-mgmt` and `k3d-workloads`:
 

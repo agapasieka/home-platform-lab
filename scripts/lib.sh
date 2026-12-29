@@ -79,3 +79,24 @@ require_repo_access() {
   fi
   echo "repos are public: no credentials needed"
 }
+
+# Print the names of the root Applications in infra-argocd/roots/, one per line.
+root_names() {
+  local f
+  for f in "$INFRA_ARGOCD_DIR"/roots/*.yaml; do
+    [ -f "$f" ] || continue
+    awk '/^metadata:/ { m = 1; next } m && /^  name:/ { print $2; exit }' "$f"
+  done
+}
+
+# Exit 1 unless mgmt is running with the argocd namespace. Needs require_docker first.
+require_mgmt_argocd() {
+  if ! kubectl --context k3d-mgmt --request-timeout=5s get --raw /readyz >/dev/null 2>&1; then
+    echo "cluster mgmt is not running: make start all (or make up) first" >&2
+    exit 1
+  fi
+  if ! kubectl --context k3d-mgmt --request-timeout=10s get namespace argocd >/dev/null 2>&1; then
+    echo "Argo CD not found on k3d-mgmt: run make argocd first" >&2
+    exit 1
+  fi
+}
