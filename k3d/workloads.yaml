@@ -9,7 +9,15 @@ agents: 1
 network: platform-lab
 kubeAPI:
   hostIP: "127.0.0.1"
-# No host port maps yet (the gateway port is added in a later task).
+ports:
+  # Lab gateway (HTTPS), localhost only
+  - port: "127.0.0.1:8081:443"
+    nodeFilters:
+      - loadbalancer
+  # Lab gateway (HTTP, answers with a redirect to https), localhost only
+  - port: "127.0.0.1:8088:80"
+    nodeFilters:
+      - loadbalancer
 options:
   k3s:
     extraArgs:
