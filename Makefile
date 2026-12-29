@@ -13,10 +13,10 @@ create: ## Create the network and all k3d clusters
 argocd: ## Install Argo CD on mgmt (pinned) and bootstrap it
 	@scripts/argocd.sh
 
-stop: ## Stop dev+staging (add: all, or cluster=NAME)
+stop: ## Stop workloads (add: all, or cluster=NAME)
 	@scripts/stop.sh $(SCOPE)
 
-start: ## Start dev+staging (add: all, or cluster=NAME)
+start: ## Start workloads (add: all, or cluster=NAME)
 	@scripts/start.sh $(SCOPE)
 
 down: ## Delete the lab clusters and the network

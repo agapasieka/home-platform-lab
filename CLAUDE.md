@@ -1,7 +1,7 @@
 # home-platform-lab
 
-Docs and per-environment values for a local multi-cluster lab built with kind: `mgmt` runs
-Argo CD (and later Crossplane) and deploys to `dev` and `staging`. It's part of a set of
+Docs and per-environment values for a local lab built with k3d: `mgmt` (1 node, `k3d-mgmt`) runs
+Argo CD (and later Crossplane) and deploys to `workloads` (2 nodes, `k3d-workloads`), which holds the `dev` and `staging` namespaces. It's part of a set of
 three repos:
 - **this repo**: lab docs, cluster bootstrap notes, `clusters/<env>/values.yaml`
 - [infra-argocd](https://github.com/agapasieka/infra-argocd): Argo CD Applications (the GitOps source of truth)
@@ -9,7 +9,7 @@ three repos:
 
 ## Merging to master = deploying
 - `clusters/dev/values.yaml` is the `$values` source for `infra-argocd/apps/podinfo`
-  (`targetRevision: HEAD`, automatic sync). **A merged values change goes straight to `kind-dev`.**
+  (`targetRevision: HEAD`, automatic sync). **A merged values change goes straight to the `dev` namespace on `k3d-workloads`.**
   Every change goes through a branch + PR. Never push to master.
 - Values keys must match `infra-helm-charts/microservice/values.yaml`. A hook renders the
   chart with the edited values when that repo is checked out next to this one. That catches
@@ -19,7 +19,7 @@ three repos:
 
 ## Rules
 - Make cluster changes through Git, not `kubectl apply` or `helm install` (a hook asks first).
-  `kind delete cluster` also asks, because it wipes a lab cluster and its Argo CD registration.
+  `k3d cluster delete` also asks, because it wipes a lab cluster and its Argo CD registration.
 - Never commit cluster credentials, kubeconfigs, Tailscale/Cloudflare tokens or real
   hostnames/IPs of the lab box. Docs use placeholders (see `docs/remote-access-and-security.md`).
 - Security stance (docs/remote-access-and-security.md): nothing is exposed to the
