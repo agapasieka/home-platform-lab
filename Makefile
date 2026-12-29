@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help create argocd register roots roots-off status up stop start down all
+.PHONY: help create argocd register roots roots-off ca trust-ca status up stop start down all
 
 # "make stop all" passes "all" as a second goal; treat it as a modifier, not a target.
 SCOPE := $(if $(filter all,$(MAKECMDGOALS)),all,$(cluster))
@@ -21,6 +21,12 @@ roots: ## Apply the root Applications from infra-argocd/roots/ (needs make argoc
 
 roots-off: ## Delete the root Applications; Argo CD prunes what they deployed
 	@scripts/roots.sh off
+
+ca: ## Create the shared lab CA (once, in ~/.home-lab/ca) and load it into running clusters
+	@scripts/ca.sh load
+
+trust-ca: ## Print (never run) the command that trusts the lab CA on this machine
+	@scripts/ca.sh trust
 
 status: ## Show clusters, Argo CD, roots and memory (read-only)
 	@scripts/status.sh

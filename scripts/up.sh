@@ -3,7 +3,7 @@
 # Usage: up.sh [clusters|gitops|full]   (default: gitops)
 #   clusters  the k3d clusters only (no Argo CD)
 #   gitops    clusters + Argo CD + workloads registered; Argo CD manages only itself (no roots)
-#   full      gitops + the root Applications from infra-argocd/roots/
+#   full      gitops + the lab CA (make ca) + the root Applications from infra-argocd/roots/
 set -euo pipefail
 dir="$(dirname "${BASH_SOURCE[0]}")"
 profile="${1:-}"
@@ -19,5 +19,8 @@ echo "profile: $profile"
 [ "$profile" = clusters ] && exit 0
 "$dir/argocd.sh"
 "$dir/register.sh"
-[ "$profile" = full ] && "$dir/roots.sh"
+if [ "$profile" = full ]; then
+  "$dir/ca.sh"
+  "$dir/roots.sh"
+fi
 exit 0
