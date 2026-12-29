@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Stop clusters (idempotent). Usage: stop.sh [all|cluster=<name>]; no arg = dev + staging.
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+require_docker
+
+list="$(targets "${1:-}")"
+
+for name in $list; do
+  if k3d cluster list "$name" >/dev/null 2>&1; then
+    echo "stopping cluster $name"
+    k3d cluster stop "$name"
+  else
+    echo "cluster $name does not exist, skipping"
+  fi
+done
