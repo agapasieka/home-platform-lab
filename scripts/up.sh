@@ -1,7 +1,23 @@
 #!/usr/bin/env bash
-# Bring the whole lab up: clusters, Argo CD, registration. Idempotent.
+# Bring the lab up for a profile. Idempotent; re-run with a bigger profile to add to a running lab.
+# Usage: up.sh [clusters|gitops|full]   (default: gitops)
+#   clusters  the k3d clusters only (no Argo CD)
+#   gitops    clusters + Argo CD + workloads registered; Argo CD manages only itself (no roots)
+#   full      gitops + the root Applications from infra-argocd/roots/
 set -euo pipefail
 dir="$(dirname "${BASH_SOURCE[0]}")"
+profile="${1:-}"
+profile="${profile:-gitops}"
+
+case "$profile" in
+  clusters|gitops|full) ;;
+  *) echo "unknown profile '$profile' (choose: clusters, gitops, full)" >&2; exit 1 ;;
+esac
+
+echo "profile: $profile"
 "$dir/create.sh"
+[ "$profile" = clusters ] && exit 0
 "$dir/argocd.sh"
 "$dir/register.sh"
+[ "$profile" = full ] && "$dir/roots.sh"
+exit 0
