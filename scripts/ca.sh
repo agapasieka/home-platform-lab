@@ -126,11 +126,22 @@ data:
   tls.key: $key_b64
 YAML
   echo "cluster $name: Secret cert-manager/lab-ca applied"
+  # Namespace gateway is created here too (idempotent, same as cert-manager above; the gateway Application's
+  # CreateNamespace is fine with it), so a fresh `make up profile=full` gets gateway/lab-ca before roots exist.
+  kubectl --context "$ctx" apply --server-side --field-manager=home-lab -f - >/dev/null <<YAML
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gateway
+YAML
   cm_namespaces="gateway"
   [ "$name" = mgmt ] && cm_namespaces="argocd gateway"
   for ns in $cm_namespaces; do
-    if ! kubectl --context "$ctx" --request-timeout=10s get namespace "$ns" >/dev/null 2>&1; then
-      echo "cluster $name: namespace $ns not there yet: ConfigMap lab-ca skipped (run make ca again after it exists)"
+    if ! out="$(kubectl --context "$ctx" --request-timeout=10s get namespace "$ns" 2>&1)"; then
+      case "$out" in
+        *NotFound*) echo "cluster $name: namespace $ns not there yet: ConfigMap lab-ca skipped (run make argocd, then make ca again)" ;;
+        *) echo "cluster $name: could not check namespace $ns (API slow or unreachable): ConfigMap lab-ca skipped, run make ca again" ;;
+      esac
       continue
     fi
     kubectl --context "$ctx" apply --server-side --field-manager=home-lab --force-conflicts -f - >/dev/null <<YAML
