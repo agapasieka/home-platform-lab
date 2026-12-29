@@ -10,6 +10,7 @@ Prerequisites: Docker, [k3d](https://k3d.io), kubectl.
 ```
 make        # list targets
 make create # create the shared "platform-lab" Docker network and the clusters in lab.yaml
+make argocd # install Argo CD on mgmt (pinned version), set up repo access, bootstrap GitOps
 make stop   # stop dev + staging (mgmt/Argo stay up); `make stop all` includes mgmt, `make stop cluster=<name>` just one
 make start  # start them again; same scope rule (`make start all` brings mgmt up first)
 make down   # delete the lab's clusters and the network (other k3d clusters are left alone)
@@ -20,6 +21,15 @@ all on the `platform-lab` network, with kube contexts `k3d-mgmt`, `k3d-dev`, `k3
 Cluster definitions live in `k3d/<name>.yaml`; the cluster list is in `lab.yaml`.
 The clusters run k3s v1.36.8, pinned in `k3d/*.yaml`.
 Each API server and the Argo CD UI port (`mgmt`, 127.0.0.1:8080) bind to 127.0.0.1 only.
+
+`make argocd` needs `make create` first and is idempotent. It checks out `../infra-argocd` (clones it, or
+`git pull --ff-only` when it is on `master`), installs the pinned Argo CD from `infra-argocd/bootstrap/install`,
+waits for `argocd-server`, then applies `infra-argocd/argocd` so Argo CD manages itself.
+- UI: https://localhost:8080 (self-signed certificate warning is expected), user `admin`.
+- Initial password (macOS, copies to clipboard): `kubectl --context k3d-mgmt -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d | pbcopy`
+  (Linux: replace `| pbcopy` with `; echo` to print it, or pipe to `xclip -selection clipboard` / `wl-copy`)
+- Private repos: copy `.env.example` to `.env` and set `GITHUB_PAT` (fine-grained, read-only Contents). Without it,
+  `make argocd` checks anonymously whether the repos are public and stops before installing if they are private.
 
 ## Remote access & security
 
