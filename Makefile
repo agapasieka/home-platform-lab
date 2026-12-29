@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help create stop start down all
+.PHONY: help create argocd stop start down all
 
 # "make stop all" passes "all" as a second goal; treat it as a modifier, not a target.
 SCOPE := $(if $(filter all,$(MAKECMDGOALS)),all,$(cluster))
@@ -9,6 +9,9 @@ help: ## List targets
 
 create: ## Create the network and all k3d clusters
 	@scripts/create.sh
+
+argocd: ## Install Argo CD on mgmt (pinned) and bootstrap it
+	@scripts/argocd.sh
 
 stop: ## Stop dev+staging (add: all, or cluster=NAME)
 	@scripts/stop.sh $(SCOPE)

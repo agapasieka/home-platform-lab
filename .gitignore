@@ -4,3 +4,6 @@ kubeconfig*
 
 # Personal Claude Code settings
 .claude/settings.local.json
+
+# Local secrets (GITHUB_PAT)
+.env

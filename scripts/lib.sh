@@ -3,6 +3,8 @@
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NETWORK="platform-lab"
+INFRA_ARGOCD_REPO="https://github.com/agapasieka/infra-argocd.git"
+INFRA_ARGOCD_DIR="$ROOT/../infra-argocd"
 
 # Print cluster names from lab.yaml, one per line (the "clusters:" list only).
 clusters() {
@@ -40,4 +42,40 @@ require_docker() {
     echo "Docker is not running. Start Docker Desktop (open -a Docker) and try again." >&2
     exit 1
   fi
+}
+
+# Print "public" or "private" for the infra-argocd repo using an anonymous GitHub API call.
+# Not git ls-remote: credential helpers (Keychain, gh) would authenticate and hide private repos.
+repo_visibility() {
+  local code
+  code="$(curl -s -o /dev/null -w '%{http_code}' https://api.github.com/repos/agapasieka/infra-argocd)"
+  case "$code" in
+    200) echo public ;;
+    404) echo private ;;
+    *)   echo "GitHub API returned HTTP $code while checking repo visibility" >&2; return 1 ;;
+  esac
+}
+
+# Source .env (optional; holds GITHUB_PAT) into the environment.
+load_env() {
+  if [ -f "$ROOT/.env" ]; then
+    set -a
+    source "$ROOT/.env"
+    set +a
+  fi
+}
+
+# Return 1 with a clear message if the repos are private and no GITHUB_PAT is set.
+require_repo_access() {
+  local vis
+  if [ -n "${GITHUB_PAT:-}" ]; then
+    echo "GITHUB_PAT set: repo credentials will be created"
+    return 0
+  fi
+  vis="$(repo_visibility)" || return 1
+  if [ "$vis" = private ]; then
+    echo "Repos are private: set GITHUB_PAT in .env (copy .env.example)" >&2
+    return 1
+  fi
+  echo "repos are public: no credentials needed"
 }
