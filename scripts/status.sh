@@ -30,7 +30,7 @@ if kubectl --context "$CTX" --request-timeout=5s get --raw /readyz >/dev/null 2>
     -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true)"
   if [ -n "$img" ]; then
     argo=yes
-    echo "argo cd: installed (${img##*:})"
+    echo "argo cd: installed (${img##*:}), UI https://localhost:8443"
     reg="$(kubectl --context "$CTX" --request-timeout=10s -n argocd get secret \
       -l argocd.argoproj.io/secret-type=cluster -o jsonpath='{.items[*].metadata.name}' 2>/dev/null || true)"
     echo "registered clusters: ${reg:-none}"
@@ -72,6 +72,15 @@ for name in $(clusters); do
     esac
   else
     echo "  $name: cert-manager not installed"
+  fi
+  if kubectl --context "$c" --request-timeout=10s get crd gateways.gateway.networking.k8s.io >/dev/null 2>&1; then
+    prog="$(kubectl --context "$c" --request-timeout=10s -n gateway get gateway lab \
+      -o jsonpath='{.status.conditions[?(@.type=="Programmed")].status}' 2>/dev/null || true)"
+    case "$prog" in
+      True) echo "  $name: Gateway lab programmed" ;;
+      "")   echo "  $name: Gateway lab not found" ;;
+      *)    echo "  $name: Gateway lab not programmed yet" ;;
+    esac
   fi
 done
 

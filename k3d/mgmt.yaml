@@ -10,8 +10,12 @@ network: platform-lab
 kubeAPI:
   hostIP: "127.0.0.1"
 ports:
-  # Argo CD UI, localhost only
+  # Lab gateway (HTTPS), localhost only; Gateway lab owns node port 443 in profile full
   - port: "127.0.0.1:8080:443"
+    nodeFilters:
+      - loadbalancer
+  # Argo CD UI direct, localhost only (argocd-server's LoadBalancer is on 8443)
+  - port: "127.0.0.1:8443:8443"
     nodeFilters:
       - loadbalancer
 options:

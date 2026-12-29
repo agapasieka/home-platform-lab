@@ -65,7 +65,7 @@ echo "bootstrapping the self-managing app"
 kubectl --context "$CTX" apply -k "$INFRA_ARGOCD_DIR/argocd"
 
 echo
-echo "Argo CD UI: https://localhost:8080 (self-signed certificate warning is expected)"
+echo "Argo CD UI: https://localhost:8443 (self-signed certificate warning is expected)"
 echo "user: admin"
 if command -v pbcopy >/dev/null 2>&1; then
   echo "password (copies to clipboard): kubectl --context $CTX -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d | pbcopy"

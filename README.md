@@ -65,12 +65,12 @@ Scope rules for `make stop` / `make start`: no argument = every cluster except m
 
 Cluster definitions live in `k3d/<name>.yaml`; the cluster list is in `lab.yaml`.
 The clusters run k3s v1.36.8, pinned in `k3d/*.yaml`.
-Each API server and the Argo CD UI port (`mgmt`, 127.0.0.1:8080) bind to 127.0.0.1 only.
+Each API server and every published host port bind to 127.0.0.1 only: Argo CD UI `mgmt` 127.0.0.1:8443; lab gateway HTTPS `mgmt` 127.0.0.1:8080 and `workloads` 127.0.0.1:8081, gateway HTTP `workloads` 127.0.0.1:8088. Port maps only take effect when a cluster is created, so after pulling this change run `make down all` and bring the lab up again.
 
 `make argocd` needs `make create` first and is idempotent. It checks out `../infra-argocd` (clones it, or
 `git pull --ff-only` when it is on `master`), installs the pinned Argo CD from `infra-argocd/bootstrap/install`,
 waits for `argocd-server`, then applies `infra-argocd/argocd` so Argo CD manages itself.
-- UI: https://localhost:8080 (self-signed certificate warning is expected), user `admin`.
+- UI: https://localhost:8443 (direct to argocd-server, in every profile; self-signed certificate warning is expected), user `admin`.
 - Initial password (macOS, copies to clipboard): `kubectl --context k3d-mgmt -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d | pbcopy`
   (Linux: replace `| pbcopy` with `; echo` to print it, or pipe to `xclip -selection clipboard` / `wl-copy`)
 - Private repos: copy `.env.example` to `.env` and set `GITHUB_PAT` (fine-grained, read-only Contents). Without it,
