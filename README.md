@@ -1,9 +1,7 @@
 # Home Platform Lab
-Building a local multi-cluster platform using kind. A management cluster runs Argo CD and Crossplane, deploying applications into a workloads cluster (with `dev` and `staging` namespaces). Everything is managed through GitOps with Kustomize, monitored with Prometheus and Grafana, and validated through GitHub Actions."
+Building a local multi-cluster platform using k3d (k3s in Docker). A management cluster runs Argo CD and Crossplane, deploying applications into a workloads cluster (with `dev` and `staging` namespaces). Everything is managed through GitOps with Kustomize, monitored with Prometheus and Grafana, and validated through GitHub Actions."
 
 ## Lab lifecycle (k3d)
-
-The lab is moving from kind to k3d (k3s in Docker); the kind steps in the phases below are being replaced.
 
 Prerequisites: Docker, [k3d](https://k3d.io), kubectl.
 
@@ -11,6 +9,8 @@ Prerequisites: Docker, [k3d](https://k3d.io), kubectl.
 make        # list targets
 make create # create the shared "platform-lab" Docker network and the clusters in lab.yaml
 make argocd # install Argo CD on mgmt (pinned version), set up repo access, bootstrap GitOps
+make register # register workloads with Argo CD as a deploy target (needs make argocd first)
+make up     # everything above in one go: create, argocd, register (idempotent; `make down` then `make up` rebuilds from scratch)
 make stop   # stop workloads (mgmt/Argo stay up); `make stop all` includes mgmt, `make stop cluster=<name>` just one
 make start  # start them again; same scope rule (`make start all` brings mgmt up first)
 make down   # delete the lab's clusters and the network (other k3d clusters are left alone)
@@ -40,54 +40,35 @@ waits for `argocd-server`, then applies `infra-argocd/argocd` so Argo CD manages
 - Private repos: copy `.env.example` to `.env` and set `GITHUB_PAT` (fine-grained, read-only Contents). Without it,
   `make argocd` checks anonymously whether the repos are public and stops before installing if they are private.
 
+`make register` registers every cluster except mgmt (i.e. `workloads`) with Argo CD, and is idempotent. In `k3d-workloads` it
+creates ServiceAccount `argocd-manager` (`kube-system`), a `cluster-admin` binding and a long-lived token Secret; then it applies
+Secret `k3d-workloads-cluster` to `argocd` on mgmt. Argo CD reaches the API server by its Docker-network DNS name
+(`https://k3d-workloads-server-0:6443`, stable across stop/start) with TLS verified against the cluster CA. Nothing is committed:
+the token only ever lives in the two clusters. `make start` re-applies the Secret for restarted clusters when mgmt is running.
+Check it with `kubectl --context k3d-mgmt -n argocd get secret -l argocd.argoproj.io/secret-type=cluster`.
+
 ## Remote access & security
 
 The lab box is never exposed to the internet: private access over **Tailscale**, the rare public
 service via **Cloudflare Tunnel + Access** (login required), router closed, box hardened. All free.
-See [docs/remote-access-and-security.md](docs/remote-access-and-security.md) — covers both kind
-and k3d (k3d's API server listens on `0.0.0.0` by default; Docker port mappings bypass ufw) and
+See [docs/remote-access-and-security.md](docs/remote-access-and-security.md) — covers k3d
+(whose API server listens on `0.0.0.0` by default, and Docker port mappings bypass ufw) and
 why there's no WAF on the box.
 
 ## Phase 1 – Kubernetes Foundation
 
-Build 3 local cluster
+Two local k3d clusters on one Docker network:
 
-Docker -> Kind -> 3 Kubernetes clusters
+Docker -> k3d -> 2 Kubernetes clusters
 
-   - mgmt
-   - dev
-   - staging
+   - mgmt (Argo CD, later Crossplane)
+   - workloads (2 nodes; `dev` and `staging` namespaces)
 
-Commands:
-```
-touch multi-node.yaml
-```
-```
-vi multi-node.yaml
-```
-```
-kind: Cluster
-apiVersion: kind.x-k8s.io/v1alpha4
-nodes:
-  - role: control-plane
-  - role: worker
-```
-```
-kind create cluster --name mgmt --config multi-node.yaml
-```
+Build them with `make create` (see "Lab lifecycle" above). Verify:
 
 ```
-kind create cluster --name dev --config multi-node.yaml
-```
-
-```
-kind create cluster --name staging --config multi-node.yaml
-```
-
-Verify: 
-
-```
-kubectl config get-clusters
+kubectl config get-contexts   # k3d-mgmt, k3d-workloads
+k3d cluster list
 ```
 
 
@@ -106,11 +87,11 @@ mgmt
 This mimics many real-world setups where one management cluster controls application deployments.
 
 ArgoCD is installed from a separate repo, [infra-argocd](https://github.com/agapasieka/infra-argocd),
-targeting the `kind-mgmt` context (see that repo's README for install steps).
+targeting the `k3d-mgmt` context (see that repo's README for install steps).
 
-ArgoCD only manages the cluster it runs in by default, so `dev` and `staging` each need to be
-registered as target clusters before anything can be deployed into them — see infra-argocd's
-README for the registration steps (bootstrap credentials, applied locally, never committed to git).
+ArgoCD only manages the cluster it runs in by default, so `workloads` needs to be
+registered as a target cluster before anything can be deployed into it: `make register` does it
+(bootstrap credentials, applied locally, never committed to git; see infra-argocd's README for what it creates).
 
 ## Phase 3 – GitOps
 

@@ -27,7 +27,7 @@ behind CGNAT, and nothing on the box is visible from the internet.
 
 ### kubectl from outside
 
-The lab may run on **kind** or **k3d** (not decided yet). They differ on where the API server
+The lab runs on **k3d**; kind is shown for comparison only. They differ on where the API server
 listens by default:
 
 | | Default API server address | What to do |
@@ -133,7 +133,7 @@ traffic aimed at **public** web apps. In this design nothing on the box is publi
   traffic before it reaches the box — stronger than a WAF, which still lets every request in to
   be inspected.
 - **Same box = same blast radius:** a WAF on the box it protects is defence in depth, not a
-  perimeter. If the box is compromised, so is the WAF. It also costs RAM the kind clusters need.
+  perimeter. If the box is compromised, so is the WAF. It also costs RAM the k3d clusters need.
 
 **Revisit if** a service is ever exposed publicly *without* Access (e.g. a public demo app). Then
 add it at the ingress layer, and treat it as a learning exercise too: Coraza (OWASP CRS) as an
