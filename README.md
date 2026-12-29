@@ -12,8 +12,10 @@ make argocd # install Argo CD on mgmt (pinned version), set up repo access, boot
 make register # register workloads with Argo CD as a deploy target (needs make argocd first)
 make up     # bring the lab up for a profile: `make up profile=clusters|gitops|full` (default gitops; idempotent; `make down` then `make up` rebuilds from scratch)
 make roots  # apply the root Applications from ../infra-argocd/roots/ (needs make argocd first)
+make ca     # create the shared lab CA once (~/.home-lab/ca, outside the repo) and load it into running clusters as Secret `cert-manager/lab-ca`
+make trust-ca # print (never run) the command that trusts the lab CA in your login keychain / Linux store
 make roots-off # delete the root Applications; Argo CD prunes what they deployed (idempotent)
-make status # read-only summary: clusters, Argo CD, registered clusters, roots, memory
+make status # read-only summary: clusters, Argo CD, registered clusters, roots, lab CA, ClusterIssuer readiness, memory
 make stop   # stop workloads (mgmt/Argo stay up); `make stop all` includes mgmt, `make stop cluster=<name>` just one
 make start  # start them again; same scope rule (`make start all` brings mgmt up first)
 make down   # delete the lab's clusters and the network (other k3d clusters are left alone)
@@ -27,7 +29,7 @@ Choose how much lab you get with `make up profile=<name>`. Re-run with a bigger 
 |---|---|---|
 | `clusters` | `mgmt` + `workloads` k3d clusters, no Argo CD | 1.1 GiB (measured 2026-12-29) |
 | `gitops` (default) | `clusters` + Argo CD + `workloads` registered; Argo CD manages only itself | 2.1 GiB (measured 2026-12-29) |
-| `full` | `gitops` + the root Applications in `infra-argocd/roots/` (`make roots`), which deploy everything in Git | 2.1 GiB on 2026-12-29 (no components yet; grows with each part) |
+| `full` | `gitops` + the lab CA (`make ca`) + the root Applications in `infra-argocd/roots/` (`make roots`), which deploy everything in Git (cert-manager on both clusters so far) | 2.1 GiB on 2026-12-29 (no components yet; grows with each part) |
 
 The roots live in `infra-argocd/roots/`, not `argocd/`, because the self-managing app would otherwise re-create them.
 `make roots-off` takes you back from `full` to `gitops`: deleting a root cascades, so Argo CD prunes what it deployed.
@@ -36,6 +38,18 @@ The roots live in `infra-argocd/roots/`, not `argocd/`, because the self-managin
 **Migrating a lab built before roots moved:** merge the `infra-argocd` change first, wait until
 `kubectl --context k3d-mgmt -n argocd get application apps-root` says NotFound (the self-app prunes the old one; `apps/` was empty, so nothing is lost),
 then run `make roots`. `make roots` also waits up to 120 s for that prune and stops with a hint if it hasn't happened.
+
+### Lab CA and cert-manager (profile `full`)
+
+cert-manager runs on both clusters (deployed by `infra-argocd/roots/platform-root.yaml`) with **one shared CA**, so your browser
+trusts one certificate for the whole lab. `make ca` generates it once with `openssl` (ECDSA P-256, `CN=home-lab local CA`, 10 years)
+into `~/.home-lab/ca/` (outside every repo; dir `0700`, files `0600`; set `LAB_CA_DIR` to move it) and loads it as Secret
+`cert-manager/lab-ca` (type `kubernetes.io/tls`) on every running cluster. Git only holds `ClusterIssuer lab-ca`, which points at that Secret.
+- Idempotent: existing CA files are reused and the Secret is re-applied server-side; the private key is never printed.
+  Clusters that aren't running are skipped with one line (run `make ca` again after `make start`). `make up profile=full` runs it before `make roots`.
+- `make trust-ca` only **prints** the command to trust the CA (macOS login keychain; Linux equivalent). Run it yourself if you want browsers to trust lab certificates.
+- `make status` shows whether the CA exists locally and whether `ClusterIssuer lab-ca` is ready on each cluster.
+- Losing `~/.home-lab/ca/` means a new CA: run `make ca` again and re-trust it.
 
 `make create` is idempotent. It creates two clusters, all on the `platform-lab` network (Traefik disabled), with kube contexts `k3d-mgmt` and `k3d-workloads`:
 

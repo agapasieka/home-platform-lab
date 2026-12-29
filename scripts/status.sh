@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Read-only summary of the lab: clusters, Argo CD, registered clusters, roots, memory. Always exits 0.
+# Read-only summary of the lab: clusters, Argo CD, registered clusters, roots, lab CA, memory. Always exits 0.
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -52,6 +52,28 @@ elif [ "$argo" = yes ] && [ -n "$roots_present" ]; then profile=full
 elif [ "$argo" = yes ]; then profile=gitops
 else profile=clusters; fi
 if [ "$profile" = unknown ]; then echo "profile: unknown (mgmt is not running)"; else echo "profile: $profile (inferred)"; fi
+
+CA_DIR="${LAB_CA_DIR:-$HOME/.home-lab/ca}"
+if [ -f "$CA_DIR/ca.crt" ] && [ -f "$CA_DIR/ca.key" ]; then
+  echo "lab CA: present locally ($CA_DIR)"
+else
+  echo "lab CA: not created yet (make ca)"
+fi
+for name in $(clusters); do
+  c="k3d-$name"
+  kubectl --context "$c" --request-timeout=5s get --raw /readyz >/dev/null 2>&1 || continue
+  if kubectl --context "$c" --request-timeout=10s get crd clusterissuers.cert-manager.io >/dev/null 2>&1; then
+    ready="$(kubectl --context "$c" --request-timeout=10s get clusterissuer lab-ca \
+      -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null || true)"
+    case "$ready" in
+      True)  echo "  $name: ClusterIssuer lab-ca ready" ;;
+      "")    echo "  $name: ClusterIssuer lab-ca not found" ;;
+      *)     echo "  $name: ClusterIssuer lab-ca not ready (does Secret cert-manager/lab-ca exist? make ca)" ;;
+    esac
+  else
+    echo "  $name: cert-manager not installed"
+  fi
+done
 
 mem="$(docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' 2>/dev/null | awk '
   $1 ~ /^k3d-/ {
