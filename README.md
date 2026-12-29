@@ -25,9 +25,9 @@ Choose how much lab you get with `make up profile=<name>`. Re-run with a bigger 
 
 | Profile | What it includes | RAM |
 |---|---|---|
-| `clusters` | `mgmt` + `workloads` k3d clusters, no Argo CD | ~0.9 GiB (estimate, to be measured) |
-| `gitops` (default) | `clusters` + Argo CD + `workloads` registered; Argo CD manages only itself | 2.2 GiB (measured 2026-12-29) |
-| `full` | `gitops` + the root Applications in `infra-argocd/roots/` (`make roots`), which deploy everything in Git | measured as the series grows |
+| `clusters` | `mgmt` + `workloads` k3d clusters, no Argo CD | 1.1 GiB (measured 2026-12-29) |
+| `gitops` (default) | `clusters` + Argo CD + `workloads` registered; Argo CD manages only itself | 2.1 GiB (measured 2026-12-29) |
+| `full` | `gitops` + the root Applications in `infra-argocd/roots/` (`make roots`), which deploy everything in Git | 2.1 GiB on 2026-12-29 (no components yet; grows with each part) |
 
 The roots live in `infra-argocd/roots/`, not `argocd/`, because the self-managing app would otherwise re-create them.
 `make roots-off` takes you back from `full` to `gitops`: deleting a root cascades, so Argo CD prunes what it deployed.
