@@ -14,6 +14,28 @@ CA_KEY="$CA_DIR/ca.key"
 CA_CRT="$CA_DIR/ca.crt"
 mode="${1:-load}"
 
+# Fail closed: refuse to use a CA that isn't name-constrained to localhost (cert-only check, no key; LibreSSL-safe).
+require_name_constrained() {
+  local text fp
+  text="$(openssl x509 -in "$CA_CRT" -noout -text 2>/dev/null || true)"
+  if printf '%s\n' "$text" | grep -A3 'X509v3 Name Constraints' | grep -q 'DNS:localhost'; then
+    return 0
+  fi
+  fp="$(openssl x509 -in "$CA_CRT" -noout -fingerprint -sha256 2>/dev/null | sed 's/^.*=//; s/://g' || true)"
+  {
+    echo "REFUSING: $CA_CRT is not name-constrained to localhost (made by an older make ca), so nothing was applied or printed."
+    echo "Replace it, in this order (this script only prints the commands, it runs none):"
+    echo "1. Remove the OLD CA from every trust store you added it to (SHA-256 ${fp:-unknown}):"
+    echo "   macOS:   security delete-certificate -t -Z ${fp:-<sha256>} \"\$HOME/Library/Keychains/login.keychain-db\""
+    echo "   Debian/Ubuntu: sudo rm /usr/local/share/ca-certificates/home-lab-ca.crt && sudo update-ca-certificates --fresh"
+    echo "   Fedora/RHEL:   sudo rm /etc/pki/ca-trust/source/anchors/home-lab-ca.crt && sudo update-ca-trust"
+    echo "   Firefox/NSS:   certutil -D -n \"home-lab local CA\" -d sql:\$HOME/.pki/nssdb   (also try -n home-lab)"
+    echo "2. Delete the old CA directory: rm -r \"$CA_DIR\""
+    echo "3. Run make ca again, then make trust-ca and trust the new CA."
+  } >&2
+  exit 1
+}
+
 case "$mode" in
   load|trust) ;;
   *) echo "usage: ca.sh [load|trust]" >&2; exit 1 ;;
@@ -24,6 +46,7 @@ if [ "$mode" = trust ]; then
     echo "no lab CA yet at $CA_CRT: run make ca first" >&2
     exit 1
   fi
+  require_name_constrained
   echo "Nothing was changed. To make this machine's browsers trust the lab CA, run ONE of these yourself:"
   echo
   echo "macOS (login keychain, no sudo):"
@@ -31,7 +54,6 @@ if [ "$mode" = trust ]; then
   echo
   echo "Linux (Debian/Ubuntu system store):"
   echo "  sudo cp \"$CA_CRT\" /usr/local/share/ca-certificates/home-lab-ca.crt && sudo update-ca-certificates"
-  echo
   echo
   echo "Firefox (and Chrome on Linux) use their own NSS store and ignore the system one:"
   echo "  certutil -d sql:\$HOME/.pki/nssdb -A -t C,, -n home-lab -i \"$CA_CRT\"   (Firefox: import via Settings > Certificates)"
@@ -70,9 +92,7 @@ else
 fi
 chmod 700 "$CA_DIR"
 chmod 600 "$CA_KEY" "$CA_CRT"
-if ! openssl x509 -in "$CA_CRT" -noout -ext nameConstraints 2>/dev/null | grep -q 'localhost'; then
-  echo "WARNING: $CA_CRT has no name constraints (made by an older make ca). Delete $CA_DIR and run make ca again, then re-trust it." >&2
-fi
+require_name_constrained
 
 # Secret manifest goes to kubectl on stdin only (never argv, never echoed). Server-side apply: no last-applied annotation.
 b64() { base64 < "$1" | tr -d '\n'; }
