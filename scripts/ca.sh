@@ -29,7 +29,7 @@ require_name_constrained() {
     echo "   macOS:   security delete-certificate -t -Z ${fp:-<sha256>} \"\$HOME/Library/Keychains/login.keychain-db\""
     echo "   Debian/Ubuntu: sudo rm /usr/local/share/ca-certificates/home-lab-ca.crt && sudo update-ca-certificates --fresh"
     echo "   Fedora/RHEL:   sudo rm /etc/pki/ca-trust/source/anchors/home-lab-ca.crt && sudo update-ca-trust"
-    echo "   Firefox/NSS:   certutil -D -n \"home-lab local CA\" -d sql:\$HOME/.pki/nssdb   (also try -n home-lab)"
+    echo "   Firefox/NSS:   certutil -D -n home-lab -d sql:\$HOME/.pki/nssdb   (the name used by make trust-ca; if you imported it yourself, also try -n \"home-lab local CA\")"
     echo "2. Delete the old CA directory: rm -r \"$CA_DIR\""
     echo "3. Run make ca again, then make trust-ca and trust the new CA."
   } >&2
