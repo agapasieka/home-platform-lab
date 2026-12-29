@@ -26,7 +26,8 @@ Each API server and the Argo CD UI port (`mgmt`, 127.0.0.1:8080) bind to 127.0.0
 `git pull --ff-only` when it is on `master`), installs the pinned Argo CD from `infra-argocd/bootstrap/install`,
 waits for `argocd-server`, then applies `infra-argocd/argocd` so Argo CD manages itself.
 - UI: https://localhost:8080 (self-signed certificate warning is expected), user `admin`.
-- Initial password: `kubectl --context k3d-mgmt -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo`
+- Initial password (macOS, copies to clipboard): `kubectl --context k3d-mgmt -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d | pbcopy`
+  (Linux: replace `| pbcopy` with `; echo` to print it, or pipe to `xclip -selection clipboard` / `wl-copy`)
 - Private repos: copy `.env.example` to `.env` and set `GITHUB_PAT` (fine-grained, read-only Contents). Without it,
   `make argocd` checks anonymously whether the repos are public and stops before installing if they are private.
 

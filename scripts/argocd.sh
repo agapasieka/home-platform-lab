@@ -60,4 +60,8 @@ kubectl --context "$CTX" apply -k "$INFRA_ARGOCD_DIR/argocd"
 echo
 echo "Argo CD UI: https://localhost:8080 (self-signed certificate warning is expected)"
 echo "user: admin"
-echo "password: kubectl --context $CTX -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo"
+if command -v pbcopy >/dev/null 2>&1; then
+  echo "password (copies to clipboard): kubectl --context $CTX -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d | pbcopy"
+else
+  echo "password: kubectl --context $CTX -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo"
+fi
