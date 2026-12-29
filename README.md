@@ -1,5 +1,5 @@
 # Home Platform Lab
-Building a local multi-cluster platform using kind. A management cluster runs Argo CD and Crossplane, deploying applications into separate development and staging clusters. Everything is managed through GitOps with Kustomize, monitored with Prometheus and Grafana, and validated through GitHub Actions."
+Building a local multi-cluster platform using kind. A management cluster runs Argo CD and Crossplane, deploying applications into a workloads cluster (with `dev` and `staging` namespaces). Everything is managed through GitOps with Kustomize, monitored with Prometheus and Grafana, and validated through GitHub Actions."
 
 ## Lab lifecycle (k3d)
 
@@ -11,13 +11,22 @@ Prerequisites: Docker, [k3d](https://k3d.io), kubectl.
 make        # list targets
 make create # create the shared "platform-lab" Docker network and the clusters in lab.yaml
 make argocd # install Argo CD on mgmt (pinned version), set up repo access, bootstrap GitOps
-make stop   # stop dev + staging (mgmt/Argo stay up); `make stop all` includes mgmt, `make stop cluster=<name>` just one
+make stop   # stop workloads (mgmt/Argo stay up); `make stop all` includes mgmt, `make stop cluster=<name>` just one
 make start  # start them again; same scope rule (`make start all` brings mgmt up first)
 make down   # delete the lab's clusters and the network (other k3d clusters are left alone)
 ```
 
-`make create` is idempotent. It creates three clusters (`mgmt`, `dev`, `staging`; one server + one agent each, Traefik disabled),
-all on the `platform-lab` network, with kube contexts `k3d-mgmt`, `k3d-dev`, `k3d-staging`.
+`make create` is idempotent. It creates two clusters, all on the `platform-lab` network (Traefik disabled), with kube contexts `k3d-mgmt` and `k3d-workloads`:
+
+| Cluster | Nodes | Purpose |
+|---|---|---|
+| `mgmt` | 1 (server) | Argo CD and platform tooling |
+| `workloads` | 2 (server + agent) | Application workloads, split into `dev` and `staging` namespaces |
+
+Scope rules for `make stop` / `make start`: no argument = every cluster except mgmt (i.e. `workloads`); `all` = every cluster (mgmt first); `cluster=<name>` = just that one.
+
+> **Migration:** if you created the earlier 3-cluster lab (`dev`, `staging`), delete those first: `k3d cluster delete dev staging` — `make down` only removes clusters listed in `lab.yaml`.
+
 Cluster definitions live in `k3d/<name>.yaml`; the cluster list is in `lab.yaml`.
 The clusters run k3s v1.36.8, pinned in `k3d/*.yaml`.
 Each API server and the Argo CD UI port (`mgmt`, 127.0.0.1:8080) bind to 127.0.0.1 only.

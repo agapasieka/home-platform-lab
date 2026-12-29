@@ -2,14 +2,13 @@
 # so keep one "  - <name>" entry per line.
 clusters:
   - mgmt
-  - dev
-  - staging
+  - workloads
 
 # Which clusters get each base component ("all" = every cluster).
 base_components:
   argocd: mgmt
   observability: mgmt
-  falco: mgmt
+  falco: mgmt   # for now; decided in Task 7A
   gateway-api: all
   istio: all
   cert-manager: all

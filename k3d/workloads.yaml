@@ -1,14 +1,15 @@
 apiVersion: k3d.io/v1alpha5
 kind: Simple
 metadata:
-  name: dev
-# Pin the Kubernetes version; bump deliberately (and in all three files).
+  name: workloads
+# Pin the Kubernetes version; bump deliberately (and in both files).
 image: rancher/k3s:v1.36.8-k3s1
 servers: 1
 agents: 1
 network: platform-lab
 kubeAPI:
   hostIP: "127.0.0.1"
+# No host port maps yet (the gateway port is added in a later task).
 options:
   k3s:
     extraArgs:

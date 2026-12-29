@@ -16,7 +16,7 @@ clusters() {
 }
 
 # Print the clusters a scope selects, one per line.
-#   (empty)        dev + staging, i.e. everything except mgmt
+#   (empty)        every cluster except mgmt (workloads)
 #   all            every cluster, mgmt first
 #   cluster=<n>/<n>  just that one (must be in lab.yaml, else exit 1)
 targets() {

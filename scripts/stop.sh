@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stop clusters (idempotent). Usage: stop.sh [all|cluster=<name>]; no arg = dev + staging.
+# Stop clusters (idempotent). Usage: stop.sh [all|cluster=<name>]; no arg = every cluster except mgmt (workloads).
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 require_docker
