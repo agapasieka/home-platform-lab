@@ -6,7 +6,7 @@ fullnameOverride: solar-system  # Service solar-system.<env>, whatever the Argo 
 
 image:
   repository: agi83/solar-system
-  tag: ""  # set per env
+  tag: ""  # every values-<env>.yaml MUST set image.tag (empty renders "agi83/solar-system:")
   pullPolicy: IfNotPresent
 
 service:
@@ -39,6 +39,7 @@ reloader:
 podSecurityContext:
   runAsNonRoot: true
   runAsUser: 101
+  runAsGroup: 101  # the image's nginx group
   seccompProfile:
     type: RuntimeDefault
 securityContext:
