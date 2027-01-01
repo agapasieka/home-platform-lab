@@ -31,6 +31,12 @@ if kubectl --context "$CTX" --request-timeout=5s get --raw /readyz >/dev/null 2>
   if [ -n "$img" ]; then
     argo=yes
     echo "argo cd: installed (${img##*:}), UI https://localhost:8443"
+    if kubectl --context "$CTX" --request-timeout=10s -n argocd get httproute argocd >/dev/null 2>&1; then
+      echo "Argo via gateway: https://argocd.localhost:8080 (CLI: grpc.argocd.localhost:8080)"
+      ready="$(kubectl --context "$CTX" --request-timeout=10s -n argocd get certificate argocd-server-tls \
+        -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null || true)"
+      echo "  argocd-server certificate (lab-ca): ${ready:-not found}"
+    fi
     reg="$(kubectl --context "$CTX" --request-timeout=10s -n argocd get secret \
       -l argocd.argoproj.io/secret-type=cluster -o jsonpath='{.items[*].metadata.name}' 2>/dev/null || true)"
     echo "registered clusters: ${reg:-none}"

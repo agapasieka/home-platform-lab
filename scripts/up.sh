@@ -22,5 +22,6 @@ echo "profile: $profile"
 if [ "$profile" = full ]; then
   "$dir/ca.sh"
   "$dir/roots.sh"
+  "$dir/argocd-tls.sh"  # waits (bounded) for argocd-server-tls, restarts argocd-server once if it started before it
 fi
 exit 0

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Create the shared lab CA locally (once) and load it into every running cluster as Secret cert-manager/lab-ca.
+# Also writes the PUBLIC cert (never the key) as ConfigMap lab-ca (key ca.crt) in namespace gateway on each cluster and
+# in namespace argocd on mgmt: BackendTLSPolicy validates backends against it. A namespace that doesn't exist yet is skipped.
 # Usage: ca.sh [load|trust]   (default: load)
 #   load   generate the CA if missing (existing files are reused), then apply the Secret on each running cluster
 #   trust  only PRINT the commands that trust the CA on this machine; never runs them
@@ -97,6 +99,7 @@ require_name_constrained
 # Secret manifest goes to kubectl on stdin only (never argv, never echoed). Server-side apply: no last-applied annotation.
 b64() { base64 < "$1" | tr -d '\n'; }
 crt_b64="$(b64 "$CA_CRT")"
+crt_pem="$(sed 's/^/    /' "$CA_CRT")"  # public certificate only, indented for a YAML block scalar
 key_b64="$(b64 "$CA_KEY")"
 
 for name in $(targets all); do
@@ -123,5 +126,35 @@ data:
   tls.key: $key_b64
 YAML
   echo "cluster $name: Secret cert-manager/lab-ca applied"
+  # Namespace gateway is created here too (idempotent, same as cert-manager above; the gateway Application's
+  # CreateNamespace is fine with it), so a fresh `make up profile=full` gets gateway/lab-ca before roots exist.
+  kubectl --context "$ctx" apply --server-side --field-manager=home-lab -f - >/dev/null <<YAML
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gateway
+YAML
+  cm_namespaces="gateway"
+  [ "$name" = mgmt ] && cm_namespaces="argocd gateway"
+  for ns in $cm_namespaces; do
+    if ! out="$(kubectl --context "$ctx" --request-timeout=10s get namespace "$ns" 2>&1)"; then
+      case "$out" in
+        *NotFound*) echo "cluster $name: namespace $ns not there yet: ConfigMap lab-ca skipped (run make argocd, then make ca again)" ;;
+        *) echo "cluster $name: could not check namespace $ns (API slow or unreachable): ConfigMap lab-ca skipped, run make ca again" ;;
+      esac
+      continue
+    fi
+    kubectl --context "$ctx" apply --server-side --field-manager=home-lab --force-conflicts -f - >/dev/null <<YAML
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lab-ca
+  namespace: $ns
+data:
+  ca.crt: |
+$crt_pem
+YAML
+    echo "cluster $name: ConfigMap $ns/lab-ca applied (public cert only)"
+  done
 done
 echo "to trust the CA in your browser: make trust-ca (prints the command, runs nothing)"
