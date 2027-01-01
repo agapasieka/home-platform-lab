@@ -1,0 +1,26 @@
+# Values for chart gateway-route (infra-helm-charts): solar-system dev behind Gateway lab on k3d-workloads.
+# TLS ends at the gateway (listener solar-dev, clusters/workloads/gateway/values.yaml in infra-argocd);
+# gateway -> pod is plain HTTP on the Service (port 80 -> 8080). No BackendTLSPolicy: the app has no certificate.
+namespace: dev
+gateway:
+  name: lab
+  namespace: gateway
+issuer:
+  kind: ClusterIssuer
+  name: lab-ca
+
+# The gateway's certificate for this host (Secret in namespace gateway; browsers refuse *.localhost).
+certificate:
+  enabled: true
+  name: solar-dev-gateway-tls
+  dnsNames:
+    - solar-dev.localhost
+
+httpRoute:
+  enabled: true
+  name: solar-system
+  sectionName: solar-dev
+  hostname: solar-dev.localhost
+  backend:
+    name: solar-system
+    port: 80
