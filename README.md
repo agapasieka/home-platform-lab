@@ -1,5 +1,5 @@
 # Home Platform Lab
-Building a local multi-cluster platform using k3d (k3s in Docker). A management cluster runs Argo CD and Crossplane, deploying applications into a workloads cluster (with `dev` and `staging` namespaces). Everything is managed through GitOps with Kustomize, monitored with Prometheus and Grafana, and validated through GitHub Actions."
+Building a local multi-cluster platform using k3d (k3s in Docker). A management cluster runs Argo CD and Crossplane, deploying applications into a workloads cluster (with `dev` and `staging` namespaces). Everything is managed through GitOps (Argo CD ApplicationSets over Helm charts, with layered values files), monitored with Prometheus and Grafana, and validated through GitHub Actions.
 
 ## Lab lifecycle (k3d)
 
@@ -169,41 +169,30 @@ cluster bootstrap. Chart sources those manifests reference live in a third repo,
 
 ```
 infra-argocd
-
-argocd/          # bootstraps ArgoCD itself (app-of-apps root)
-
-clusters/
-    mgmt/
-    dev/
-    staging/
-
-apps/
-
-base/
-
-overlays/
+  argocd/                                # Argo CD manages itself (+ AppProjects)
+  appsets/                               # ApplicationSets (make roots)
+  base/<comp>/default.yaml               # chart reference (argocd: block) + default values
+  clusters/<cluster>/<comp>/values.yaml  # per-cluster overrides; the folder means "install here"
+<app repo>
+  deploy/base/default.yaml               # chart version + the app's default values
+  deploy/clusters/<cluster>/<env>/values.yaml
 ```
 
-Use Kustomize instead of copying YAML.
+Built (Task 4F): Helm values layering only, no Kustomize overlays for charts. Kustomize is used just for the Argo CD
+install (`bootstrap/install`) and for applying `appsets/`. A third-party chart that needs changing is wrapped in
+infra-helm-charts (cert-manager is).
 
-You'll also get comfortable with overlays, which come up frequently in GitOps environments.
+## Phase 4 – App of Apps → ApplicationSets
 
-## Phase 4 – App of Apps
-
-Instead of manually creating applications:
+Instead of writing Applications by hand, generate them:
 
 ```
-Root App
-
+make roots (kubectl apply -k appsets/)
 ↓
-
-Platform Apps
-
-↓
-
-Application Apps
+ApplicationSet platform      → <comp>-<cluster>  (base/ x clusters/)
+ApplicationSet <app>         → <app>-<env>       (the app repo's deploy/)
 ```
-This introduces the "App of Apps" pattern, which is commonly used with Argo CD.
+Built as ApplicationSets (Task 4F), which replaced the earlier root Applications (app of apps).
 
 
 ## Phase 5 – Crossplane
@@ -296,10 +285,10 @@ Explore:
 
 # Directory Structure
 
-Split across three repos: this repo (bootstrap, docs), [infra-argocd](https://github.com/agapasieka/infra-argocd)
-(everything ArgoCD watches — Applications, Projects, per-cluster overlays), and
-[infra-helm-charts](https://github.com/agapasieka/infra-helm-charts) (the chart sources those
-Applications point to as `source.repoURL`).
+Split across repos: this repo (Makefile, scripts, docs), [infra-argocd](https://github.com/agapasieka/infra-argocd)
+(everything Argo CD watches: ApplicationSets, AppProjects, `base/` + `clusters/` values),
+[infra-helm-charts](https://github.com/agapasieka/infra-helm-charts) (our charts, including wrappers of third-party
+charts) and each app's repo (`deploy/`).
 
 ```
 home-platform-lab/    infra-argocd/                          infra-helm-charts/     <app repo>/
@@ -308,7 +297,7 @@ Makefile              argocd/   (self-managed Argo, projects) microservice/     
 scripts/              appsets/  (ApplicationSets)              lab-gateway/           deploy/clusters/<cluster>/<env>/values.yaml
 k3d/                  base/<comp>/default.yaml                 lab-issuers/
 docs/                 clusters/<cluster>/<comp>/values.yaml    gateway-route/
-                      later/    (parked, same shape)
+                      later/    (parked, same shape)           cert-manager/ (wrapper)
 ```
 
 Built so far (Task 4F): this repo holds only the Makefile, scripts, docs and k3d configs. infra-argocd holds every
