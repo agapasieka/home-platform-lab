@@ -1,23 +1,21 @@
 # home-platform-lab
 
-Docs and per-environment values for a local lab built with k3d: `mgmt` (1 node, `k3d-mgmt`) runs
-Argo CD (and later Crossplane) and deploys to `workloads` (2 nodes, `k3d-workloads`), which holds the `dev` and `staging` namespaces. It's part of a set of
-three repos:
-- **this repo**: lab docs, cluster bootstrap notes, `clusters/<env>/values.yaml`
-- [infra-argocd](https://github.com/agapasieka/infra-argocd): Argo CD Applications (the GitOps source of truth)
-- [infra-helm-charts](https://github.com/agapasieka/infra-helm-charts): charts we write ourselves (`microservice`)
+Makefile, scripts and docs for a local lab built with k3d: `mgmt` (1 node, `k3d-mgmt`) runs
+Argo CD (and later Crossplane) and deploys to `workloads` (2 nodes, `k3d-workloads`), which holds the `dev` and `staging` namespaces. It is part of a
+set of repos:
+- **this repo**: `Makefile`, `scripts/`, `k3d/`, `lab.yaml`, docs. No Helm values, no GitOps manifests.
+- [infra-argocd](https://github.com/agapasieka/infra-argocd): the GitOps source of truth: every component as
+  `base/<comp>/default.yaml` + `clusters/<cluster>/<comp>/values.yaml`, turned into Applications by the
+  ApplicationSets in `appsets/` (applied by `make roots`)
+- [infra-helm-charts](https://github.com/agapasieka/infra-helm-charts): charts we write ourselves (`microservice`, lab charts)
+- app repos (solar-system): the app's deploy config under `deploy/` (`base/default.yaml` + `clusters/<cluster>/<env>/values.yaml`)
 
-## Merging to master = deploying
-- `apps/solar-system/` is the `$values` source for `infra-argocd/apps/solar-system/application-{dev,staging}.yaml`
-  (`targetRevision: HEAD`, automatic sync): `values.yaml` + `values-<env>.yaml` for chart `microservice`,
-  `route-<env>.yaml` for chart `gateway-route`. **A merged change goes straight to `dev`/`staging` on `k3d-workloads`**
-  (a `values.yaml` change hits both envs). Every change goes through a branch + PR. Never push to master.
-- `clusters/dev/values.yaml` is podinfo's values (`infra-argocd/later/podinfo`, parked); it retires in Task 6.
-- Values keys must match `infra-helm-charts/microservice/values.yaml` (`route-*.yaml`: `gateway-route/values.yaml`). A hook renders the
-  chart with the edited values when that repo is checked out next to this one. That catches
-  YAML and template errors, **not** wrong types or unknown keys (the chart has no
-  `values.schema.json` yet), so check key names against the chart by hand.
-- Don't put GitOps manifests here. Applications belong in infra-argocd.
+## Where changes go
+- Platform values: infra-argocd `base/` + `clusters/`. An app's values: its own repo, `deploy/` (solar-system:
+  merging there deploys `dev`/`staging` on `k3d-workloads`). Don't add values or Applications here.
+- `make roots` / `make roots-off` apply / delete infra-argocd `appsets/` (kustomization); the target names stay.
+  Deleting an ApplicationSet deletes its Applications and, through their finalizer, what they deployed.
+- Every change goes through a branch + PR. Never push to master.
 
 ## Rules
 - Make cluster changes through Git, not `kubectl apply` or `helm install` (a hook asks first).
@@ -32,8 +30,5 @@ three repos:
 - Keep the README phases in step with what is actually built.
 
 ## Checking changes
-- A hook YAML-checks every edited `.yaml` file and runs `helm template` for `clusters/*/values.yaml` and
-  `apps/*/` (every env as Argo renders it: `values.yaml` + `values-<env>.yaml` with `microservice`; `route-*.yaml`
-  with `gateway-route`).
-- solar-system pods must pass PSA `restricted` (the namespaces enforce it): keep the security contexts in
-  `apps/solar-system/values.yaml`. Only `/tmp` is writable.
+- A hook YAML-checks every edited `.yaml` file.
+- Scripts: `bash -n scripts/*.sh` (and `shellcheck` if installed). `make status` is read-only.

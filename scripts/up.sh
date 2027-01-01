@@ -2,8 +2,8 @@
 # Bring the lab up for a profile. Idempotent; re-run with a bigger profile to add to a running lab.
 # Usage: up.sh [clusters|gitops|full]   (default: gitops)
 #   clusters  the k3d clusters only (no Argo CD)
-#   gitops    clusters + Argo CD + workloads registered; Argo CD manages only itself (no roots)
-#   full      gitops + the lab CA (make ca) + the root Applications from infra-argocd/roots/
+#   gitops    clusters + Argo CD + workloads registered; Argo CD manages only itself (no ApplicationSets)
+#   full      gitops + the lab CA (make ca) + the ApplicationSets from infra-argocd/appsets/ (make roots)
 set -euo pipefail
 dir="$(dirname "${BASH_SOURCE[0]}")"
 profile="${1:-}"

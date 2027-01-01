@@ -80,13 +80,16 @@ require_repo_access() {
   echo "repos are public: no credentials needed"
 }
 
-# Print the names of the root Applications in infra-argocd/roots/, one per line.
-root_names() {
-  local f
-  for f in "$INFRA_ARGOCD_DIR"/roots/*.yaml; do
-    [ -f "$f" ] || continue
-    awk '/^metadata:/ { m = 1; next } m && /^  name:/ { print $2; exit }' "$f"
-  done
+# Print the names of the ApplicationSets in infra-argocd/appsets/ (the kustomization make roots applies), one per line.
+# Client-side only (kubectl kustomize renders locally, no cluster call).
+appset_names() {
+  kubectl kustomize "$INFRA_ARGOCD_DIR/appsets" 2>/dev/null | awk '
+    /^---/ { kind = ""; meta = 0; next }
+    /^kind:/ { kind = $2; next }
+    /^metadata:/ { meta = 1; next }
+    /^[^[:space:]]/ { meta = 0 }
+    meta && kind == "ApplicationSet" && /^  name:/ { print $2; meta = 0 }
+  '
 }
 
 # Exit 1 unless mgmt is running with the argocd namespace. Needs require_docker first.

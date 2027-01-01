@@ -11,11 +11,11 @@ make create # create the shared "platform-lab" Docker network and the clusters i
 make argocd # install Argo CD on mgmt (pinned version), set up repo access, bootstrap GitOps
 make register # register workloads with Argo CD as a deploy target (needs make argocd first)
 make up     # bring the lab up for a profile: `make up profile=clusters|gitops|full` (default gitops; idempotent; `make down` then `make up` rebuilds from scratch)
-make roots  # apply the root Applications from ../infra-argocd/roots/ (needs make argocd first)
+make roots  # apply the ApplicationSets from ../infra-argocd/appsets/ (needs make argocd first); they generate every Application
 make ca     # create the shared lab CA once (~/.home-lab/ca, outside the repo) and load it into running clusters as Secret `cert-manager/lab-ca`
 make trust-ca # print (never run) the command that trusts the lab CA in your login keychain / Linux store
-make roots-off # delete the root Applications; Argo CD prunes what they deployed (idempotent)
-make status # read-only summary: clusters, Argo CD, registered clusters, roots, lab CA, ClusterIssuer readiness, memory
+make roots-off # delete the ApplicationSets: their Applications go too and Argo CD prunes what they deployed (idempotent)
+make status # read-only summary: clusters, Argo CD, registered clusters, ApplicationSets, lab CA, ClusterIssuer readiness, memory
 make stop   # stop workloads (mgmt/Argo stay up); `make stop all` includes mgmt, `make stop cluster=<name>` just one
 make start  # start them again; same scope rule (`make start all` brings mgmt up first)
 make down   # delete the lab's clusters and the network (other k3d clusters are left alone)
@@ -29,19 +29,22 @@ Choose how much lab you get with `make up profile=<name>`. Re-run with a bigger 
 |---|---|---|
 | `clusters` | `mgmt` + `workloads` k3d clusters, no Argo CD | 1.1 GiB (measured 2026-12-29) |
 | `gitops` (default) | `clusters` + Argo CD + `workloads` registered; Argo CD manages only itself | 2.1 GiB (measured 2026-12-29) |
-| `full` | `gitops` + the lab CA (`make ca`) + the root Applications in `infra-argocd/roots/` (`make roots`), which deploy everything in Git (cert-manager on both clusters so far) | 2.1 GiB on 2026-12-29 (no components yet; grows with each part) |
+| `full` | `gitops` + the lab CA (`make ca`) + the ApplicationSets in `infra-argocd/appsets/` (`make roots`), which deploy everything in Git (the platform on both clusters, solar-system on workloads) | 2.1 GiB on 2026-12-29 (no components yet; grows with each part) |
 
-The roots live in `infra-argocd/roots/`, not `argocd/`, because the self-managing app would otherwise re-create them.
-`make roots-off` takes you back from `full` to `gitops`: deleting a root cascades, so Argo CD prunes what it deployed.
+The ApplicationSets live in `infra-argocd/appsets/` (a kustomization), not `argocd/`, because the self-managing app
+would otherwise re-create them. `appsets/platform.yaml` turns every `base/<comp>/default.yaml` + `clusters/<cluster>/<comp>/`
+pair into an Application `<comp>-<cluster>`; `appsets/apps/<app>.yaml` reads the app's own repo (`deploy/`).
+`make roots-off` takes you back from `full` to `gitops`: deleting an ApplicationSet deletes its Applications, whose
+finalizer prunes what they deployed (it waits for the whole cascade, up to 300 s).
 `make status` shows which profile you are on. Unknown profile names stop with `unknown profile 'X' (choose: clusters, gitops, full)`.
 
-**Migrating a lab built before roots moved:** merge the `infra-argocd` change first, wait until
-`kubectl --context k3d-mgmt -n argocd get application apps-root` says NotFound (the self-app prunes the old one; `apps/` was empty, so nothing is lost),
-then run `make roots`. `make roots` also waits up to 120 s for that prune and stops with a hint if it hasn't happened.
+**Switching a lab built with the old `roots/` layout:** rebuild it (`make down`, then `make up profile=full`). The old
+root Applications' children have the same names as the generated ones, so `make roots` refuses to run while
+`apps-root` or `platform-root` still exists (`make status` lists them).
 
 ### Lab CA and cert-manager (profile `full`)
 
-cert-manager runs on both clusters (deployed by `infra-argocd/roots/platform-root.yaml`) with **one shared CA**, so your browser
+cert-manager runs on both clusters (component `cert-manager` in infra-argocd, `base/` + `clusters/`) with **one shared CA**, so your browser
 trusts one certificate for the whole lab. `make ca` generates it once with `openssl` (ECDSA P-256, `CN=home-lab local CA`, 10 years)
 into `~/.home-lab/ca/` (outside every repo; dir `0700`, files `0600`; set `LAB_CA_DIR` to move it) and loads it as Secret
 `cert-manager/lab-ca` (type `kubernetes.io/tls`) on every running cluster. Git only holds `ClusterIssuer lab-ca`, which points at that Secret.
@@ -91,10 +94,11 @@ Check it with `kubectl --context k3d-mgmt -n argocd get secret -l argocd.argopro
 ## Apps on `workloads`: solar-system (profile `full`)
 
 The first real app, in namespaces `dev` and `staging` on `k3d-workloads`, one Argo CD Application per env
-(`infra-argocd/apps/solar-system/application-<env>.yaml`). Values live here in `apps/solar-system/`:
-`values.yaml` (shared) + `values-<env>.yaml` (image tag and the `ConfigMap` settings) for chart `microservice` (0.2.0+),
-and `route-<env>.yaml` for chart `gateway-route` (the host's certificate in `gateway` and the `HTTPRoute`).
-**Merging a change there deploys it** (the Applications track `HEAD`).
+(generated by `infra-argocd/appsets/apps/solar-system.yaml`, AppProject `apps`). Its deploy config lives in the
+[solar-system](https://github.com/agapasieka/solar-system) repo, `deploy/`: `base/default.yaml` (chart `microservice`
+0.3.0+ and the shared values) + `clusters/workloads/<env>/values.yaml` (image tag, `ConfigMap` settings, host).
+The chart's `httpRoute` renders the `HTTPRoute`; the host's certificate belongs to the Gateway (`lab-gateway`
+listener `certificate: true`). **Merging a change under `deploy/` there deploys it** (the Applications track `HEAD`).
 
 | Env | URL | Image | `PLANET_COLOR` |
 |---|---|---|---|
@@ -106,7 +110,7 @@ and `route-<env>.yaml` for chart `gateway-route` (the host's certificate in `gat
 - Security baseline: Argo creates both namespaces with the Pod Security `restricted` labels (enforce, audit, warn),
   the pod runs as uid 101 with a read-only root filesystem (`/tmp` is an `emptyDir`), and a default-deny
   `NetworkPolicy` lets in only the gateway namespace on 8080, with no egress.
-- Config changes roll the pod through [Reloader](https://github.com/stakater/Reloader) (`infra-argocd/platform/reloader`,
+- Config changes roll the pod through [Reloader](https://github.com/stakater/Reloader) (component `reloader` in infra-argocd,
   `workloads` only, `reloadStrategy: annotations` so Argo's selfHeal doesn't undo it).
 - Check: `curl --cacert ~/.home-lab/ca/ca.crt https://solar-dev.localhost:8081/config.js`.
 
@@ -298,26 +302,21 @@ Split across three repos: this repo (bootstrap, docs), [infra-argocd](https://gi
 Applications point to as `source.repoURL`).
 
 ```
-home-platform-lab/    infra-argocd/            infra-helm-charts/
+home-platform-lab/    infra-argocd/                          infra-helm-charts/     <app repo>/
 
-bootstrap/             argocd/                  <chart-name>/
-docs/                   crossplane/                  Chart.yaml
-terraform/              applications/                values.yaml
-clusters/               clusters/                     templates/
-    dev/                    mgmt/
-        values.yaml         dev/
-apps/
-    solar-system/
-        values*.yaml
-        route-<env>.yaml
-                            staging/
-                        monitoring/
-                        networking/
+Makefile              argocd/   (self-managed Argo, projects) microservice/          deploy/base/default.yaml
+scripts/              appsets/  (ApplicationSets)              lab-gateway/           deploy/clusters/<cluster>/<env>/values.yaml
+k3d/                  base/<comp>/default.yaml                 lab-issuers/
+docs/                 clusters/<cluster>/<comp>/values.yaml    gateway-route/
+                      later/    (parked, same shape)
 ```
 
-Note: `clusters/` shows up in both this repo and infra-argocd, for different reasons — here it
-holds per-environment Helm values overrides (referenced by ArgoCD's multi-source Applications);
-in infra-argocd it holds per-cluster GitOps config. Same-looking path, different job.
+Built so far (Task 4F): this repo holds only the Makefile, scripts, docs and k3d configs. infra-argocd holds every
+platform component as `base/<comp>/default.yaml` (chart reference + defaults) + `clusters/<cluster>/<comp>/values.yaml`
+(overrides; the folder means "install here"), turned into Applications by ApplicationSets (`appsets/`). Apps keep the
+same shape in their own repo under `deploy/` (solar-system: `deploy/base/default.yaml` +
+`deploy/clusters/workloads/<env>/values.yaml`), with one ApplicationSet each in infra-argocd `appsets/apps/`.
+Helm values layering only; Kustomize is used just for the Argo CD install and for applying `appsets/`.
 
 The docs/ folder is important. Add:
 
