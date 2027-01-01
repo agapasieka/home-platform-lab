@@ -16,10 +16,10 @@ argocd: ## Install Argo CD on mgmt (pinned) and bootstrap it
 register: ## Register workloads with Argo CD (needs make argocd first)
 	@scripts/register.sh $(SCOPE)
 
-roots: ## Apply the root Applications from infra-argocd/roots/ (needs make argocd first)
+roots: ## Apply the ApplicationSets from infra-argocd/appsets/ (needs make argocd first)
 	@scripts/roots.sh on
 
-roots-off: ## Delete the root Applications; Argo CD prunes what they deployed
+roots-off: ## Delete the ApplicationSets; their Applications and what they deployed go too
 	@scripts/roots.sh off
 
 ca: ## Create the shared lab CA (once, in ~/.home-lab/ca) and load it into running clusters
@@ -28,7 +28,7 @@ ca: ## Create the shared lab CA (once, in ~/.home-lab/ca) and load it into runni
 trust-ca: ## Print (never run) the command that trusts the lab CA on this machine
 	@scripts/ca.sh trust
 
-status: ## Show clusters, Argo CD, roots and memory (read-only)
+status: ## Show clusters, Argo CD, ApplicationSets and memory (read-only)
 	@scripts/status.sh
 
 up: ## Bring the lab up: profile=clusters|gitops|full (default gitops; idempotent)

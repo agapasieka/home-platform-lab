@@ -127,7 +127,7 @@ data:
 YAML
   echo "cluster $name: Secret cert-manager/lab-ca applied"
   # Namespace gateway is created here too (idempotent, same as cert-manager above; the gateway Application's
-  # CreateNamespace is fine with it), so a fresh `make up profile=full` gets gateway/lab-ca before roots exist.
+  # CreateNamespace is fine with it), so a fresh `make up profile=full` gets gateway/lab-ca before the ApplicationSets exist.
   kubectl --context "$ctx" apply --server-side --field-manager=home-lab -f - >/dev/null <<YAML
 apiVersion: v1
 kind: Namespace

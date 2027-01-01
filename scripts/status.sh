@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Read-only summary of the lab: clusters, Argo CD, registered clusters, roots, lab CA, memory. Always exits 0.
+# Read-only summary of the lab: clusters, Argo CD, registered clusters, ApplicationSets, lab CA, memory. Always exits 0.
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -23,7 +23,7 @@ for name in $(clusters); do
 done
 
 CTX="k3d-mgmt"
-argo=no; mgmt_up=no; roots_present=""
+argo=no; mgmt_up=no; appsets_present=""; legacy_present=""
 if kubectl --context "$CTX" --request-timeout=5s get --raw /readyz >/dev/null 2>&1; then
   mgmt_up=yes
   img="$(kubectl --context "$CTX" --request-timeout=10s -n argocd get deploy argocd-server \
@@ -40,12 +40,23 @@ if kubectl --context "$CTX" --request-timeout=5s get --raw /readyz >/dev/null 2>
     reg="$(kubectl --context "$CTX" --request-timeout=10s -n argocd get secret \
       -l argocd.argoproj.io/secret-type=cluster -o jsonpath='{.items[*].metadata.name}' 2>/dev/null || true)"
     echo "registered clusters: ${reg:-none}"
-    for r in $(root_names 2>/dev/null); do
-      if kubectl --context "$CTX" --request-timeout=10s -n argocd get application "$r" >/dev/null 2>&1; then
-        roots_present="$roots_present $r"
+    for r in $(appset_names 2>/dev/null); do
+      if kubectl --context "$CTX" --request-timeout=10s -n argocd get applicationset "$r" >/dev/null 2>&1; then
+        appsets_present="$appsets_present $r"
       fi
     done
-    echo "roots: ${roots_present:-none}"
+    echo "ApplicationSets (make roots): ${appsets_present:-none}"
+    for r in apps-root platform-root; do  # root Applications of the layout before ApplicationSets
+      if kubectl --context "$CTX" --request-timeout=10s -n argocd get application "$r" >/dev/null 2>&1; then
+        legacy_present="$legacy_present $r"
+      fi
+    done
+    [ -n "$legacy_present" ] && echo "old root Applications (layout before ApplicationSets, rebuild to switch):$legacy_present"
+    if [ -n "$appsets_present" ]; then
+      apps="$(kubectl --context "$CTX" --request-timeout=10s -n argocd get applications --no-headers 2>/dev/null \
+        | awk '$1 != "argocd" { n++; if ($2 == "Synced" && $3 == "Healthy") ok++ } END { printf "%d, %d Synced/Healthy", n, ok }')"
+      echo "  generated applications: ${apps:-unknown}"
+    fi
   else
     echo "argo cd: not installed"
   fi
@@ -54,7 +65,7 @@ else
 fi
 
 if [ "$mgmt_up" = no ]; then profile=unknown
-elif [ "$argo" = yes ] && [ -n "$roots_present" ]; then profile=full
+elif [ "$argo" = yes ] && [ -n "$appsets_present$legacy_present" ]; then profile=full
 elif [ "$argo" = yes ]; then profile=gitops
 else profile=clusters; fi
 if [ "$profile" = unknown ]; then echo "profile: unknown (mgmt is not running)"; else echo "profile: $profile (inferred)"; fi
