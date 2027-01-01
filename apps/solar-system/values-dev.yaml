@@ -5,4 +5,4 @@ configMap:
   data:
     CLUSTER_NAME: workloads
     ENVIRONMENT: dev
-    PLANET_COLOR: "#ff4d6d"
+    PLANET_COLOR: "#ff8c42"
