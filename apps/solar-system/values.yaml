@@ -1,0 +1,61 @@
+# Shared values for the solar-system app (chart microservice >= 0.2.0 in infra-helm-charts), both envs on
+# k3d-workloads. Per-env tag and settings: values-<env>.yaml. Gateway route + certificate: route-<env>.yaml.
+# Referenced by infra-argocd apps/solar-system/application-<env>.yaml (targetRevision HEAD): merging deploys.
+nameOverride: solar-system
+fullnameOverride: solar-system  # Service solar-system.<env>, whatever the Argo release name is
+
+image:
+  repository: agi83/solar-system
+  tag: ""  # set per env
+  pullPolicy: IfNotPresent
+
+service:
+  port: 80
+  targetPort: 8080  # nginx in the image listens on 8080 (runs as uid 101)
+
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: http
+readinessProbe:
+  httpGet:
+    path: /healthz
+    port: http
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    cpu: 100m
+    memory: 64Mi
+
+# ConfigMap changes (values-<env>.yaml configMap.data) restart the pods through Reloader (strategy: annotations).
+reloader:
+  enabled: true
+
+# PSA "restricted" profile: non-root uid 101, no privilege escalation, no capabilities, RuntimeDefault seccomp,
+# read-only root filesystem with /tmp as the only writable path.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 101
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 101
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+  seccompProfile:
+    type: RuntimeDefault
+tmpDir:
+  enabled: true
+
+# Only the gateway (namespace gateway) may reach the pods, on 8080; no egress.
+networkPolicy:
+  enabled: true
+  ingressNamespaces:
+    - gateway

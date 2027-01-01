@@ -7,6 +7,10 @@
 #    next to this one, render the chart with the edited values. This catches
 #    YAML/template errors; wrong types or unknown keys need a values.schema.json
 #    in the chart (not there yet).
+# 3. apps/<app>/values.yaml + values-<env>.yaml are the $values of the
+#    infra-argocd apps/<app> Applications (chart microservice), route-<env>.yaml
+#    of the same Applications' gateway-route source. Editing any of them renders
+#    every env the way Argo CD does: values.yaml, then values-<env>.yaml.
 # Exit 2 = feed the error back to Claude.
 
 input=$(cat)
@@ -30,6 +34,31 @@ if [[ "$rel" == clusters/*/values.yaml && -f "$charts/microservice/Chart.yaml" ]
     echo "helm template infra-helm-charts/microservice -f $rel failed:" >&2
     head -10 <<<"$err" >&2
     exit 2
+  fi
+fi
+
+if [[ "$rel" == apps/*/*.yaml ]] && command -v helm >/dev/null; then
+  app="$root/apps/$(cut -d/ -f2 <<<"$rel")"
+  base="$(basename "$f")"
+  if [[ ( "$base" == values.yaml || "$base" == values-*.yaml ) && -f "$charts/microservice/Chart.yaml" && -f "$app/values.yaml" ]]; then
+    envs=("$app"/values-*.yaml)
+    [[ -e "${envs[0]}" ]] || envs=()
+    # values.yaml on its own too, when there is no env file yet
+    (( ${#envs[@]} )) || envs=("")
+    for env in "${envs[@]}"; do
+      args=(-f "$app/values.yaml"); [[ -n "$env" ]] && args+=(-f "$env")
+      if ! err=$(helm template ci "$charts/microservice" "${args[@]}" 2>&1 >/dev/null); then
+        echo "helm template infra-helm-charts/microservice -f ${app#$root/}/values.yaml ${env:+-f ${env#$root/}} failed:" >&2
+        head -10 <<<"$err" >&2
+        exit 2
+      fi
+    done
+  elif [[ "$base" == route-*.yaml && -f "$charts/gateway-route/Chart.yaml" ]]; then
+    if ! err=$(helm template ci "$charts/gateway-route" -f "$f" 2>&1 >/dev/null); then
+      echo "helm template infra-helm-charts/gateway-route -f $rel failed:" >&2
+      head -10 <<<"$err" >&2
+      exit 2
+    fi
   fi
 fi
 exit 0

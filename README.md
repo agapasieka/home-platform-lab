@@ -88,6 +88,28 @@ Secret `k3d-workloads-cluster` to `argocd` on mgmt. Argo CD reaches the API serv
 the token only ever lives in the two clusters. `make start` re-applies the Secret for restarted clusters when mgmt is running.
 Check it with `kubectl --context k3d-mgmt -n argocd get secret -l argocd.argoproj.io/secret-type=cluster`.
 
+## Apps on `workloads`: solar-system (profile `full`)
+
+The first real app, in namespaces `dev` and `staging` on `k3d-workloads`, one Argo CD Application per env
+(`infra-argocd/apps/solar-system/application-<env>.yaml`). Values live here in `apps/solar-system/`:
+`values.yaml` (shared) + `values-<env>.yaml` (image tag and the `ConfigMap` settings) for chart `microservice` (0.2.0+),
+and `route-<env>.yaml` for chart `gateway-route` (the host's certificate in `gateway` and the `HTTPRoute`).
+**Merging a change there deploys it** (the Applications track `HEAD`).
+
+| Env | URL | Image | `PLANET_COLOR` |
+|---|---|---|---|
+| dev | https://solar-dev.localhost:8081 | `agi83/solar-system:v2.0.0` | `#ff8c42` |
+| staging | https://solar-staging.localhost:8081 | `agi83/solar-system:v1.0.0` (one behind; promote by changing the tag) | `#4da3ff` |
+
+- TLS ends at `Gateway lab` (listeners `solar-dev` / `solar-staging`, each only for HTTPRoutes from its namespace);
+  gateway → pod is plain HTTP on 8080 inside the cluster. `http://…:8088` answers 301 to https.
+- Security baseline: Argo creates both namespaces with the Pod Security `restricted` labels (enforce, audit, warn),
+  the pod runs as uid 101 with a read-only root filesystem (`/tmp` is an `emptyDir`), and a default-deny
+  `NetworkPolicy` lets in only the gateway namespace on 8080, with no egress.
+- Config changes roll the pod through [Reloader](https://github.com/stakater/Reloader) (`infra-argocd/platform/reloader`,
+  `workloads` only, `reloadStrategy: annotations` so Argo's selfHeal doesn't undo it).
+- Check: `curl --cacert ~/.home-lab/ca/ca.crt https://solar-dev.localhost:8081/config.js`.
+
 ## Remote access & security
 
 The lab box is never exposed to the internet: private access over **Tailscale**, the rare public
@@ -284,6 +306,10 @@ terraform/              applications/                values.yaml
 clusters/               clusters/                     templates/
     dev/                    mgmt/
         values.yaml         dev/
+apps/
+    solar-system/
+        values*.yaml
+        route-<env>.yaml
                             staging/
                         monitoring/
                         networking/

@@ -8,10 +8,12 @@ three repos:
 - [infra-helm-charts](https://github.com/agapasieka/infra-helm-charts): charts we write ourselves (`microservice`)
 
 ## Merging to master = deploying
-- `clusters/dev/values.yaml` is the `$values` source for `infra-argocd/apps/podinfo`
-  (`targetRevision: HEAD`, automatic sync). **A merged values change goes straight to the `dev` namespace on `k3d-workloads`.**
-  Every change goes through a branch + PR. Never push to master.
-- Values keys must match `infra-helm-charts/microservice/values.yaml`. A hook renders the
+- `apps/solar-system/` is the `$values` source for `infra-argocd/apps/solar-system/application-{dev,staging}.yaml`
+  (`targetRevision: HEAD`, automatic sync): `values.yaml` + `values-<env>.yaml` for chart `microservice`,
+  `route-<env>.yaml` for chart `gateway-route`. **A merged change goes straight to `dev`/`staging` on `k3d-workloads`**
+  (a `values.yaml` change hits both envs). Every change goes through a branch + PR. Never push to master.
+- `clusters/dev/values.yaml` is podinfo's values (`infra-argocd/later/podinfo`, parked); it retires in Task 6.
+- Values keys must match `infra-helm-charts/microservice/values.yaml` (`route-*.yaml`: `gateway-route/values.yaml`). A hook renders the
   chart with the edited values when that repo is checked out next to this one. That catches
   YAML and template errors, **not** wrong types or unknown keys (the chart has no
   `values.schema.json` yet), so check key names against the chart by hand.
@@ -30,4 +32,8 @@ three repos:
 - Keep the README phases in step with what is actually built.
 
 ## Checking changes
-- A hook YAML-checks every edited `.yaml` file and runs `helm template` for `clusters/*/values.yaml`.
+- A hook YAML-checks every edited `.yaml` file and runs `helm template` for `clusters/*/values.yaml` and
+  `apps/*/` (every env as Argo renders it: `values.yaml` + `values-<env>.yaml` with `microservice`; `route-*.yaml`
+  with `gateway-route`).
+- solar-system pods must pass PSA `restricted` (the namespaces enforce it): keep the security contexts in
+  `apps/solar-system/values.yaml`. Only `/tmp` is writable.
