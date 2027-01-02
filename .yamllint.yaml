@@ -1,0 +1,10 @@
+# yamllint config for CI (.github/workflows/lint.yml) and local runs: `yamllint .`
+extends: default
+ignore: |
+  .superpowers/
+rules:
+  document-start: disable  # k3d configs and lab.yaml don't start with ---
+  line-length:
+    max: 200
+  truthy:
+    check-keys: false  # GitHub Actions' `on:` key

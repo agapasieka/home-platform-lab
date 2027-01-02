@@ -1,0 +1,44 @@
+name: lint
+
+# Scripts, k3d configs and lab.yaml. Hosted runner only: no cluster, no Docker, no secrets; nothing here runs the
+# lab. Tool versions and checksums: .github/scripts/install-tools.sh.
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-tools.sh shellcheck
+      - name: bash -n
+        run: for f in scripts/*.sh .github/scripts/*.sh; do bash -n "$f"; done
+      - run: shellcheck scripts/*.sh .github/scripts/*.sh
+      # The help target only reads the Makefile: proves it still parses and every target is listed.
+      - run: make help
+
+  yamllint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-tools.sh yamllint
+      - run: yamllint --strict .
+
+  actionlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/install-tools.sh actionlint shellcheck
+      - run: actionlint

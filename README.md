@@ -297,7 +297,7 @@ Makefile              argocd/   (self-managed Argo, projects) microservice/     
 scripts/              appsets/  (ApplicationSets)              lab-gateway/           deploy/clusters/<cluster>/<env>/values.yaml
 k3d/                  base/<comp>/default.yaml                 lab-issuers/
 docs/                 clusters/<cluster>/<comp>/values.yaml    gateway-route/
-                      later/    (parked, same shape)           cert-manager/ (wrapper)
+                                                               cert-manager/ (wrapper)
 ```
 
 Built so far (Task 4F): this repo holds only the Makefile, scripts, docs and k3d configs. infra-argocd holds every
