@@ -1,0 +1,4 @@
+# shellcheck config (CI: .github/workflows/lint.yml; local: shellcheck scripts/*.sh).
+# The scripts source lib.sh through a computed path ("$(dirname "${BASH_SOURCE[0]}")/lib.sh") and lib.sh sources the
+# local .env, which shellcheck can't follow (SC1091). lib.sh is checked on its own, as scripts/lib.sh.
+disable=SC1091
