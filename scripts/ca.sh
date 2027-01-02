@@ -20,7 +20,8 @@ mode="${1:-load}"
 require_name_constrained() {
   local text fp
   text="$(openssl x509 -in "$CA_CRT" -noout -text 2>/dev/null || true)"
-  if printf '%s\n' "$text" | grep -A3 'X509v3 Name Constraints' | grep -q 'DNS:localhost'; then
+  # No grep -q after a pipe: it can exit before the first grep is done, and pipefail then reports failure (SC2337).
+  if grep -A3 'X509v3 Name Constraints' <<<"$text" | grep 'DNS:localhost' >/dev/null; then
     return 0
   fi
   fp="$(openssl x509 -in "$CA_CRT" -noout -fingerprint -sha256 2>/dev/null | sed 's/^.*=//; s/://g' || true)"
